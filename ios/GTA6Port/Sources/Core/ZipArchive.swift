@@ -45,7 +45,9 @@ final class ZipArchive {
 
     let url: URL
     let fileSize: UInt64
-    let entries: [ZipEntry]
+    /// Rempli à la fin de l'init (valeur par défaut pour pouvoir lire via `read`
+    /// une fois `handle` et `fileSize` en place).
+    private(set) var entries: [ZipEntry] = []
 
     private let handle: FileHandle
 
