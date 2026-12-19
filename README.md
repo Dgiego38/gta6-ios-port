@@ -19,8 +19,8 @@ Portage iOS non officiel (SwiftUI + Metal) de GTA VI, construit et empaqueté au
 | **Import des fichiers** | **Plus de transfert PC/Wi-Fi** : plus de serveur d'upload ni de script d'envoi. Copie locale uniquement : USB via **Finder** (macOS) ou **Apple Devices** (Windows), **AirDrop** ou app **Fichiers** → `GTA6 Port/Documents/GameData` |
 | **Intégrité** | `manifest.json` (présence + taille instantanées, SHA-256 complet à la demande) |
 | **Moteur** | Bootstrap **Metal** : scène 3D « Vice City au crépuscule » pilotée par les sticks/boutons, réglage à chaud (preset, résolution, MSAA, cadence, thermie) |
-| **Réglages** | 6 presets graphiques iPhone (`iphone_graphics.json`, défaut **Auto par puce**), HUD, haptique, sensibilité, inversion Y — barre latérale + panneau détaillé |
-| **Données de jeu** | `tools/pack_game_data.py` + `tools/rebuild_audio_rpf.py` : preset **`iphone`** ≈ 87 Go Windows / **≈ 93 Go décimaux une fois décompressé**, avec son réduit (dialogues, véhicules, ambiances, SFX ; sans radios, musique ni dispatch) |
+| **Réglages** | 5 presets graphiques iPhone + mode **Auto par puce** (`iphone_graphics.json`), HUD, haptique, sensibilité, inversion Y — barre latérale + panneau détaillé |
+| **Données de jeu** | `tools/pack_game_data.py` + `tools/rebuild_audio_rpf.py` : preset **`iphone`** **86,91 Go Windows / 93,32 Go décimaux une fois décompressé**, avec son réduit (dialogues, véhicules, ambiances, SFX ; sans radios, musique ni dispatch) |
 | **CI** | `.github/workflows/build-ios.yml` → artifact **`GTA6iOSPort-ipa`** à chaque push |
 
 ### Ce que ce portage n'est pas (encore)
@@ -57,7 +57,7 @@ Le rapport déjà généré sur ta machine est dans [`reports/game_data_analysis
 | `lite` | ~132 Go | sans artefacts Xbox ni cinématiques |
 | `under100` | 98,5 Go Windows (105,8 Go décimaux) | monde libre + audio d'origine + base, sans scénario/cinématiques/navmesh/animations |
 | `silent` | 72 Go Windows (77,3 Go décimaux) | monde + base, **sans son** |
-| **`iphone`** | **~87 Go Windows / ~93 Go décimaux** | monde + base + **audio réduit** (dialogues, véhicules, ambiances, SFX ; radios, musique et dispatch retirés) — **cible iPhone, < 100 Go décimaux une fois décompressé** |
+| **`iphone`** | **86,91 Go Windows / 93,32 Go décimaux** | monde + base + **audio réduit** (dialogues, véhicules, ambiances, SFX ; radios, musique et dispatch retirés) — **cible iPhone, < 100 Go décimaux une fois décompressé** |
 
 ### 3. Construire l'audio réduit (`audio.rpf`)
 
@@ -72,7 +72,7 @@ python tools/rebuild_audio_rpf.py `
   --out "D:\gta6-ios\modified\audio.rpf"
 ```
 
-Le dossier source n'est jamais modifié. Un rapport `audio.rpf.report.json` liste les packs gardés/retirés et vérifie que l'ensemble des entrées de l'archive reconstruite correspond exactement.
+Le dossier source n'est jamais modifié. L'archive produite pèse **16 066 034 176 octets (14,96 Go Windows / 16,07 Go décimaux)** ; un rapport `audio.rpf.report.json` liste les 21 packs gardés et les 82 retirés, et vérifie que l'ensemble des entrées de l'archive reconstruite correspond exactement (`hashSetMatches: true`).
 
 > **À savoir (honnête)** : l'archive reconstruite a une table des matières en clair et une **signature qui ne correspond plus** à celle attendue par le binaire Xbox d'origine. Elle se charge avec un **mod loader** ou un **runtime qui ignore la signature** (comme le runtime de ce portage) — pas par `game_scarlett_master.exe` seul. Les radios, la musique et la dispatch (police/hélico) ne sont plus dans le paquet ; le reste du son est conservé.
 
@@ -90,7 +90,7 @@ python tools/pack_game_data.py apply --preset iphone --target-gb 100 `
   --out "D:\gta6-ios\pack" --hardlink --no-zip --yes
 ```
 
-Le dossier à copier sur l'iPhone est `D:\gta6-ios\pack\GameData` (`manifest.json` + les 9 archives : `levels.rpf` 70,9 Go Windows, `audio.rpf` réduit ~15 Go, `data.rpf`, `shaders.rpf`, `textures.rpf`, `common.rpf`, `script.rpf`, `appdata0.rpf`, `pack/core_restofworld001/...`). Le `--hardlink` exige que `--out` soit sur le même volume que les sources ; sinon retire-le (copie complète, ~87 Go).
+Le dossier à copier sur l'iPhone est `D:\gta6-ios\pack\GameData` (`manifest.json` + les 9 archives : `levels.rpf` 76,16 Go décimaux / 70,92 Go affichés par Windows, `audio.rpf` réduit 16,07 Go décimaux / 14,96 Go Windows, `data.rpf`, `shaders.rpf`, `textures.rpf`, `common.rpf`, `script.rpf`, `appdata0.rpf`, `pack/core_restofworld001/...`), soit **86,91 Go Windows / 93,32 Go décimaux** au total. Le `--hardlink` exige que `--out` soit sur le même volume que les sources ; sinon retire-le (copie complète, ~87 Go).
 
 ### 5. Copier sur l'iPhone (sans Wi-Fi)
 

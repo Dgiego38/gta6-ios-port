@@ -195,8 +195,8 @@ REPACK_TARGETS = [
     {"file": "audio.rpf", "estimate_gb": 12.0,
      "status": "automatisé (tools/rebuild_audio_rpf.py + --audio-rpf)",
      "action": "Retire radios (Core.RadioStation.*), musique (Core.Score*) et "
-               "dispatch (Core.Dispatch.*) : 23 archives internes conservées "
-               "(dialogues, véhicules, ambiances, SFX). Table des matières en "
+               "dispatch (Core.Dispatch.*) : 21 archives internes conservées "
+               "sur 103 (dialogues, véhicules, ambiances, SFX). Table des matières en "
                "clair, signature non conforme : chargement via runtime/mod loader."},
     {"file": "levels.rpf", "estimate_gb": 30.0,
      "status": "non automatisé",
@@ -239,7 +239,7 @@ PRESETS: dict[str, dict] = {
                        "shaders, textures, scripts) + audio.rpf reconstruit sans "
                        "radios, musique ni dispatch (dialogues, véhicules, ambiances "
                        "et SFX conservés). Nécessite --audio-rpf (produit par "
-                       "tools/rebuild_audio_rpf.py). ~92 Go Windows / ~99 Go décimaux. "
+                       "tools/rebuild_audio_rpf.py). ~87 Go Windows / ~93 Go décimaux. "
                        "Sans scénario ni cinématiques.",
     },
 }
@@ -612,6 +612,7 @@ def write_markdown(report: dict, sel: Selection | None, path: Path) -> None:
                 f"(radios, musique, dispatch).")
             add(f"  Source : `{ra['source']}` — table des matières en clair, "
                 "signature non conforme (runtime / mod loader requis).")
+            add("")
         add("### Plancher (hors son)")
         add("")
         add(f"Sans toucher aux archives `.rpf`, le minimum jouable est "
@@ -787,8 +788,8 @@ def apply_selection(a: Analysis, sel: Selection, out: Path, *,
             speed = done / elapsed
             pct = (done / total * 100) if total else 100
             print(f"  {idx}/{len(sel.kept)}  {pct:5.1f}%  "
-                  f"{human(done)}  ({human(speed)}/s)  {entry.rel[:60]}")
-        if idx % 20 == 0:
+                  f"{human(done)}  ({human(speed)}/s)  {entry.rel[:60]}",
+                  flush=True)
             journal_path.write_text(json.dumps(journal), encoding="utf-8")
 
     journal_path.write_text(json.dumps(journal), encoding="utf-8")
@@ -812,8 +813,11 @@ def apply_selection(a: Analysis, sel: Selection, out: Path, *,
         "notes": [
             "Vérification côté launcher : présence + taille (+ SHA-256 en mode "
             "profond).",
-            "Archives copiées à l'identique (aucune modification des .rpf "
-            "d'origine).",
+            ("Archives copiées à l'identique (aucune modification des .rpf "
+             "d'origine) ; seule exception : audio.rpf, reconstruit et allégé."
+             if sel.repacked_audio is not None else
+             "Archives copiées à l'identique (aucune modification des .rpf "
+             "d'origine)."),
         ],
     }
     if sel.repacked_audio is not None:
@@ -985,7 +989,7 @@ def cmd_apply(args: argparse.Namespace) -> int:
         if not under and not args.allow_over_target:
             print("\n[STOP] La sélection dépasse la cible. Options :")
             print("  - preset `iphone` + --audio-rpf <audio.rpf reconstruit> "
-                  "(~99 Go décimaux, avec son réduit) ;")
+                  "(~93 Go décimaux, avec son réduit) ;")
             print("  - preset `silent` (< 100 Go décimaux, sans son) ;")
             print("  - --auto-trim pour retirer les règles une par une ;")
             print("  - --allow-over-target pour produire quand même.")

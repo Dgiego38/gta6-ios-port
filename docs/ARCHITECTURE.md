@@ -51,7 +51,7 @@ Les glyphes sont portés par `PadFamily.glyphs` : un seul point de vérité, uti
 
 ### Réglage Metal par puce (`SettingsStore` + `SceneRenderer`)
 
-- `iphone_graphics.json` v2 : 6 presets (`ultra_low`, `low`, `balanced`, `pro`, `max`) avec `tier`, `proMotionFPS`, `memoryBudgetMB` ; défaut **`auto`** = preset dont le `tier` correspond à la puce détectée (ex. A17 Pro/A18 → Maximum ; A14/A15 → Équilibré ; A11–A13 → Performance/Secours).
+- `iphone_graphics.json` v2 : 5 presets (`ultra_low`, `low`, `balanced`, `pro`, `max`) avec `tier`, `proMotionFPS`, `memoryBudgetMB` ; défaut **`auto`** = preset dont le `tier` correspond à la puce détectée (A17 Pro–A18 → Maximum, A15 Pro–A16 → Qualité, A14–A15 → Équilibré, A12–A13 → Performance ; Secours reste sélectionnable à la main).
 - `SceneRenderer.currentTuning()` calcule à chaud :
   - **cadence** : `targetFPS` du preset, portée à `proMotionFPS` (120) sur écran 120 Hz **si** thermie nominale et pas d'économie d'énergie ; plafonnée à 30 FPS en économie d'énergie ou thermie sérieuse/critique ;
   - **résolution** : `resolutionScale` du preset × facteur thermique (×0,8 très chaud, ×0,62 critique) ×0,75 si alerte mémoire, bornée [0,25 ; 1] ; appliquée par `TunedMTKView` (`autoResizeDrawable = false`, `drawableSize` recalculé dans `layoutSubviews`) ;
@@ -113,7 +113,7 @@ Launcher, manettes + glyphes, tactile, vérification des fichiers, bootstrap Met
 - **Paysage forcé** au lancement (même verrou de rotation activé), tous les écrans sans défilement, menus inspirés de `uxsmr/gta5-ios-port`.
 - **Suppression complète du transfert PC** (serveur Wi-Fi, script d'envoi, UI d'upload) au profit de l'import locale Finder / Apple Devices / Fichiers.
 - **Réglages pensés pour les puces Apple et Metal** : détection puce/GPU/ProMotion/thermie/mémoire, preset Auto par puce, résolution adaptative, MSAA, 120 FPS ProMotion, baisse automatique en cas de chauffe.
-- **Re-pack `audio.rpf`** (`tools/rebuild_audio_rpf.py`, via `vicerpf` open source) : radios, musique et dispatch retirées (21 archives internes sur 103 conservées), `audio.rpf` ≈ 15 Go. Preset **`iphone`** du packer : ~87 Go Windows / **~93 Go décimaux une fois décompressé** (< 100 Go), `--audio-rpf`, `--hardlink`.
+- **Re-pack `audio.rpf`** (`tools/rebuild_audio_rpf.py`, via `vicerpf` open source) : radios, musique et dispatch retirées (21 archives internes sur 103 conservées), `audio.rpf` = 16 066 034 176 octets (14,96 Go Windows / 16,07 Go décimaux). Preset **`iphone`** du packer : 86,91 Go Windows / **93,32 Go décimaux une fois décompressé** (< 100 Go), `--audio-rpf`, `--hardlink`.
 
 ### Itération 3 — Premiers assets réels dans Metal
 - Convertisseur des premiers formats RAGE rencontrés (mesh + textures) vers un format intermédiaire (glTF/GLB ou binaire maison + KTX2/PNG).

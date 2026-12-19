@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-19T10:58:50+00:00",
-  "root": "C:\\Games\\Grand Theft Auto VI\\game",
+  "generatedAt": "2026-12-19T12:18:54+00:00",
+  "root": "D:\\Games\\Grand Theft Auto VI\\game",
   "totals": {
     "files": 111,
     "bytes": 224001119918,
@@ -734,44 +734,54 @@
   "repackTargets": [
     {
       "file": "audio.rpf",
-      "estimate_gb": 20.0,
-      "action": "Ne conserver que la piste de langue EN (US) + musique, retirer les autres langues et les doublages inutilis\u00e9s."
+      "estimate_gb": 12.0,
+      "status": "automatis\u00e9 (tools/rebuild_audio_rpf.py + --audio-rpf)",
+      "action": "Retire radios (Core.RadioStation.*), musique (Core.Score*) et dispatch (Core.Dispatch.*) : 21 archives internes conserv\u00e9es sur 103 (dialogues, v\u00e9hicules, ambiances, SFX). Table des mati\u00e8res en clair, signature non conforme : chargement via runtime/mod loader."
     },
     {
       "file": "levels.rpf",
       "estimate_gb": 30.0,
+      "status": "non automatis\u00e9",
       "action": "Retirer les LOD haute r\u00e9solution et recompresser les textures 4K en 1K/2K adapt\u00e9es \u00e0 un \u00e9cran de t\u00e9l\u00e9phone."
     },
     {
       "file": "movies.rpf",
       "estimate_gb": 6.0,
+      "status": "non automatis\u00e9",
       "action": "Ne garder que l'intro et les cin\u00e9matiques de la premi\u00e8re heure."
     }
   ],
   "selection": {
-    "preset": "under100",
+    "preset": "iphone",
     "keptFiles": 9,
-    "keptBytes": 105796146672,
-    "keptGb": 98.53,
-    "keptGo": 105.8,
-    "droppedFiles": 102,
-    "droppedBytes": 118204973246,
-    "droppedGb": 110.09,
+    "keptBytes": 93318726176,
+    "keptGb": 86.91,
+    "keptGo": 93.32,
+    "droppedFiles": 103,
+    "droppedBytes": 146748427918,
+    "droppedGb": 136.67,
     "targetGo": 100.0,
-    "underTarget": false,
+    "underTarget": true,
     "floorBytes": 77252692000,
     "floorGb": 71.95,
     "floorGo": 77.25,
     "floorOverTarget": false,
     "ladderSteps": [],
+    "repackedAudio": {
+      "path": "audio.rpf",
+      "source": "D:\\gta6-ios\\modified\\audio.rpf",
+      "bytes": 16066034176,
+      "gb": 14.96,
+      "go": 16.07,
+      "keptEntries": 21,
+      "droppedEntries": 82,
+      "hashSetMatches": true,
+      "note": "Archive RPF reconstruite par tools/rebuild_audio_rpf.py : radios, musique et dispatch retir\u00e9s. Table des mati\u00e8res en clair et signature non conforme \u00e0 l'original (chargement via runtime / mod loader, pas l'ex\u00e9cutable Xbox d'origine)."
+    },
     "kept": [
       {
         "path": "levels.rpf",
         "bytes": 76155065056
-      },
-      {
-        "path": "audio.rpf",
-        "bytes": 28543454672
       },
       {
         "path": "data.rpf",
@@ -800,9 +810,19 @@
       {
         "path": "appdata0.rpf",
         "bytes": 8880
+      },
+      {
+        "path": "audio.rpf",
+        "bytes": 16066034176,
+        "repacked": true
       }
     ],
     "dropped": [
+      {
+        "path": "audio.rpf",
+        "bytes": 28543454672,
+        "rule": "audio.rpf"
+      },
       {
         "path": "pack/story000/story000.rpf",
         "bytes": 20022508672,

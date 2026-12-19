@@ -1,19 +1,22 @@
 # Rapport d'analyse — données GTA VI
 
-- Racine : `C:\Games\Grand Theft Auto VI\game`
-- Généré : 2026-12-19T10:58:50+00:00
+- Racine : `D:\Games\Grand Theft Auto VI\game`
+- Généré : 2026-12-19T12:18:54+00:00
 - Total : **111 fichiers / 208.62 Go** (224,001,119,918 octets)
 
 ## Sélection
 
-- Preset : **under100** — Cible < 100 Go (affichage Windows) : monde libre + audio + assets de base, sans scénario, cinématiques, navmesh ni animations détaillées. ~98 Go. À valider en test.
-- Conservé : 9 fichiers / **98.53 Go** (105.8 Go décimaux)
-- Retiré : 102 fichiers / 110.09 Go
-- Cible < 100.0 Go décimaux : **NON**
+- Preset : **iphone** — Cible iPhone < 100 Go décimaux : monde libre (niveaux, data, shaders, textures, scripts) + audio.rpf reconstruit sans radios, musique ni dispatch (dialogues, véhicules, ambiances et SFX conservés). Nécessite --audio-rpf (produit par tools/rebuild_audio_rpf.py). ~87 Go Windows / ~93 Go décimaux. Sans scénario ni cinématiques.
+- Conservé : 9 fichiers / **86.91 Go** (93.32 Go décimaux)
+- Retiré : 103 fichiers / 136.67 Go
+- Cible < 100.0 Go décimaux : **OUI**
+
+- Audio reconstruit : `audio.rpf` **14.96 Go Windows** (16.07 Go décimaux) — 21 archives internes conservées, 82 retirées (radios, musique, dispatch).
+  Source : `D:\gta6-ios\modified\audio.rpf` — table des matières en clair, signature non conforme (runtime / mod loader requis).
 
 ### Plancher (hors son)
 
-Sans toucher aux archives `.rpf`, le minimum jouable est **71.95 Go affichés par Windows** (77.25 Go décimaux) : `levels.rpf` + `data.rpf` + `shaders.rpf` + `textures.rpf` + `common.rpf` + `script.rpf`. Avec `audio.rpf` en plus, on remonte à **98,53 Go Windows / 105,80 Go décimaux**, juste au-dessus de la barre des 100.
+Sans toucher aux archives `.rpf`, le minimum jouable est **71.95 Go affichés par Windows** (77.25 Go décimaux) : `levels.rpf` + `data.rpf` + `shaders.rpf` + `textures.rpf` + `common.rpf` + `script.rpf`. Avec l'`audio.rpf` d'origine en plus, on remonte à **98,53 Go Windows / 105,80 Go décimaux**, au-dessus de la barre des 100 Go décimaux. Avec `audio.rpf` reconstruit (sans radios/musique/dispatch), le preset `iphone` tient sous 100 Go décimaux.
 
 ## Taille par dossier
 
@@ -153,10 +156,10 @@ Sans toucher aux archives `.rpf`, le minimum jouable est **71.95 Go affichés pa
 | `data/ttdb/maps/ttdb_maps_7_7.ttpf` | 1.64 | data/ttdb/** |
 | `data/ttdb/maps/ttdb_maps_1_7.ttpf` | 1.63 | data/ttdb/** |
 
-## Re-pack RPF requis pour descendre plus bas (itération 2)
+## Re-pack RPF (itération 2)
 
-| Archive | Gain estimé | Action |
-|---|---:|---|
-| `audio.rpf` | ~20.0 Go | Ne conserver que la piste de langue EN (US) + musique, retirer les autres langues et les doublages inutilisés. |
-| `levels.rpf` | ~30.0 Go | Retirer les LOD haute résolution et recompresser les textures 4K en 1K/2K adaptées à un écran de téléphone. |
-| `movies.rpf` | ~6.0 Go | Ne garder que l'intro et les cinématiques de la première heure. |
+| Archive | Gain estimé | Statut | Action |
+|---|---:|---|---|
+| `audio.rpf` | ~12.0 Go | automatisé (tools/rebuild_audio_rpf.py + --audio-rpf) | Retire radios (Core.RadioStation.*), musique (Core.Score*) et dispatch (Core.Dispatch.*) : 21 archives internes conservées sur 103 (dialogues, véhicules, ambiances, SFX). Table des matières en clair, signature non conforme : chargement via runtime/mod loader. |
+| `levels.rpf` | ~30.0 Go | non automatisé | Retirer les LOD haute résolution et recompresser les textures 4K en 1K/2K adaptées à un écran de téléphone. |
+| `movies.rpf` | ~6.0 Go | non automatisé | Ne garder que l'intro et les cinématiques de la première heure. |
