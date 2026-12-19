@@ -2,6 +2,7 @@ import Foundation
 import Metal
 import UIKit
 import Darwin
+import os
 
 // MARK: - Puce & GPU
 
@@ -70,7 +71,7 @@ enum ThermalLevel: String, Equatable {
     }
 }
 
-enum DeviceCapabilities {
+final class DeviceCapabilities {
 
     static let shared = DeviceCapabilities()
 
@@ -108,17 +109,11 @@ enum DeviceCapabilities {
         ProcessInfo.processInfo.isLowPowerModeEnabled
     }
 
-    /// Mémoire encore disponible pour le processus (octets), via `task_vm_info`.
+    /// Mémoire encore disponible pour le processus (octets), via `os_proc_available_memory`
+    /// (limite du processus moins l'empreinte actuelle, iOS 13+).
     static func availableMemoryBytes() -> UInt64 {
-        var info = task_vm_info_data_t()
-        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.stride / MemoryLayout<integer_t>.stride)
-        let result: kern_return_t = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
-            }
-        }
-        guard result == KERN_SUCCESS, info.limit > info.phys_footprint else { return 0 }
-        return UInt64(info.limit - info.phys_footprint)
+        let bytes = os_proc_available_memory()
+        return bytes > 0 ? UInt64(bytes) : 0
     }
 
     var availableMemoryMB: Int {
