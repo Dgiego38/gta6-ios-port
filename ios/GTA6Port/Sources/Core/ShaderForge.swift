@@ -199,16 +199,15 @@ enum ShaderForge {
                 try? fm.removeItem(at: archiveURL)
             }
             let archiveDescriptor = MTLBinaryArchiveDescriptor()
-            if let archive = device.makeBinaryArchive(descriptor: archiveDescriptor) {
-                for descriptor in descriptors {
-                    try archive.addRenderPipelineFunctions(with: descriptor)
-                }
-                try archive.serialize(to: archiveURL)
-                archiveWritten = true
-                if let attrs = try? fm.attributesOfItem(atPath: archiveURL.path),
-                   let size = attrs[.size] as? NSNumber {
-                    cacheBytes = size.int64Value
-                }
+            let archive = try device.makeBinaryArchive(descriptor: archiveDescriptor)
+            for descriptor in descriptors {
+                try archive.addRenderPipelineFunctions(descriptor: descriptor)
+            }
+            try archive.serialize(to: archiveURL)
+            archiveWritten = true
+            if let attrs = try? fm.attributesOfItem(atPath: archiveURL.path),
+               let size = attrs[.size] as? NSNumber {
+                cacheBytes = size.int64Value
             }
         } catch {
             // Non bloquant : les pipelines sont déjà compilés en mémoire.
