@@ -1,6 +1,6 @@
 # Architecture & chemin technique
 
-## 1. Où on en est (V1.2 — itération 3)
+## 1. Où on en est (V1.3 — itération 4)
 
 ```
 iPhone (paysage verrouillé, même avec le verrou de rotation activé)
@@ -9,30 +9,43 @@ iPhone (paysage verrouillé, même avec le verrou de rotation activé)
 │                                                                      │
 │  AppDelegate ──► .landscape forcé + requestGeometryUpdate            │
 │                                                                      │
-│  RootView ──► .fileImporter(.zip) unique dans l'app                   │
-│    │            (Résultat → AppModel.handlePickedZip → import)        │
+│  RootView ──► navigation par pile (AppModel.routeStack)              │
+│    │            launcher → importer / settings / about / game        │
+│    │            (bouton ‹ RETOUR sur chaque écran, jamais bloqué)    │
 │    │                                                                  │
-│    ├─ Launcher paysage 2 panneaux (tactile + GameController)          │
-│    │    ├─ JOUER / INSTALLER LE JEU ──► vérifie manifest.json         │
-│    │    │      ├─ PRÊT             ──► GameView                       │
-│    │    │      └─ non installé     ──► sélecteur Fichiers (ZIP)       │
-│    │    ├─ ZIP & FICHIERS DU JEU ── source mémorisée, progression,   │
-│    │    │      décompression, shaders iPhone, Vérifier, SHA-256,      │
-│    │    │      Reprendre, Réimporter, Retirer                         │
-│    │    ├─ RÉGLAGES ── barre latérale : Graphismes / Tactile /       │
-│    │    │      Manette / HUD & retours ; iphone_graphics.json (auto) │
+│    ├─ Launcher paysage (tactile + GameController)                    │
+│    │    ├─ JOUER / IMPORTER LE JEU ──► vérifie manifest.json         │
+│    │    │      ├─ PRÊT             ──► GameView                      │
+│    │    │      └─ sinon            ──► Jeu & fichiers                 │
+│    │    ├─ JEU & FICHIERS ── source (ZIP/dossier), catalogue,        │
+│    │    │      sélection, espace libre, import, reprise, shaders     │
+│    │    ├─ RÉGLAGES ── Graphismes / Tactile / Manette / HUD          │
 │    │    └─ À PROPOS ── puce, GPU Metal, thermie, mémoire, sonde       │
 │    │                                                                  │
-│  Premier lancement : autoPromptZipIfNeeded() ouvre Fichiers           │
+│    ├─ GameFilesView (Jeu & fichiers)                                  │
+│    │    1. Source : .fileImporter racine (ZIP ou dossier)            │
+│    │    2. Ce que vous voulez garder : 11 groupes du catalogue        │
+│    │    3. Place libre iPhone + jauge + marge                         │
+│    │    4. Import → progression → résultat (Jouer / Reprendre)       │
+│    │                                                                  │
+│    ├─ GameView (session Metal) ── Pause → Réglages (pile),           │
+│    │     Quitter vers le menu principal (sans quitter l'app)         │
+│    │                                                                  │
+│    └─ Premier lancement : autoPromptSourceIfNeeded() ouvre Jeu &      │
+│         fichiers + sélecteur Fichiers (une fois par installation)    │
 │                                                                      │
 │  GameDataStore                                                        │
-│    ├─ ZipArchive (flux, stored/deflate, ZIP64, CRC32, reprise)        │
-│    │     ZIP choisi ──► Documents/GameData (manifest.json en dernier) │
-│    ├─ InstallProgress : scanning → extracting → validating → shaders  │
-│    │     → done / failed / cancelled (annulation + reprise)           │
+│    ├─ GameCatalog (game_catalog.json embarqué, 111 fichiers, 11 grp)  │
+│    ├─ stageSource(url:) : dossier ou ZIP (répertoire central)         │
+│    │     → fichiers reconnus + marque-page security-scoped            │
+│    ├─ sélection par groupes + autoSelect selon l'espace libre         │
+│    ├─ beginSelectedImport() : copie flux (dossier) ou extraction flux │
+│    │     (ZipArchive : stored/deflate, ZIP64, CRC32) des seuls fichiers│
+│    │     cochés → manifeste → shaders → done / failed / cancelled     │
+│    ├─ InstallProgress : extracting → validating → shaders → done      │
 │    ├─ ShaderForge : makeLibrary(source:) + pipelines MSAA 1×/2×/4×    │
 │    │     → MTLBinaryArchive shaders_ios.metallib + rapport JSON       │
-│    └─ Marque-page security-scoped du ZIP (UserDefaults gta6.zipSource)│
+│    └─ Repli sur place : fichiers déjà complets sautés (reprise)       │
 │                                                                      │
 │  GameView                                                             │
 │    ├─ TunedMTKView ──► SceneRenderer (Metal)                          │
@@ -47,37 +60,39 @@ iPhone (paysage verrouillé, même avec le verrou de rotation activé)
 
 - `ios/project.yml` : `UISupportedInterfaceOrientations` = `LandscapeLeft` + `LandscapeRight` uniquement, `UIRequiresFullScreen: true`, `CADisableMinimumFrameDurationOnPhone: true` (débloque 120 Hz ProMotion), `UIRequiredDeviceCapabilities: [arm64, metal]`.
 - `AppDelegate` (`@UIApplicationDelegateAdaptor`) répond `.landscape` à `application(_:supportedInterfaceOrientationsFor:)` : iOS l'honore même si le verrou de rotation de l'iPhone est activé.
-- `LandscapeEnforcer` complète par `UIWindowScene.GeometryPreferences.iOS(interfaceOrientations: .landscape)` + `requestGeometryUpdate` au lancement et à chaque apparition de la vue racine.
-- **`MenuScaffold` borne la hauteur du contenu** (`GeometryReader` : largeur − 36, hauteur − 56 pt d'en-tête) : un écran trop haut ne peut plus repousser l'en-tête hors de l'écran ni déborder en bas. Tous les écrans (Launcher, Réglages, ZIP & fichiers, À propos, Pause) sont en **deux panneaux paysage sans `ScrollView`**, avec largeurs responsives et `minimumScaleFactor` sur titres, pastilles, tuiles et boutons pour éviter toute troncature à la largeur utile (≈ 750 pt sur iPhone 16 Pro, zones sûres Dynamic Island 62 pt de chaque côté).
-- **Import classique de portage** : au premier lancement, l'app demande le **ZIP du jeu** et ouvre le **sélecteur Fichiers** iOS (`fileImporter` `.zip`). Le chemin est mémorisé par **marque-page security-scoped** ; l'import est en flux, sans copie du ZIP, et reprend au prochain lancement. Aucun serveur Wi-Fi ni transfert PC.
+- `LandscapeEnforcer` complète par `UIWindowScene.GeometryPreferences.iOS(interfaceOrientations: .landscape)` + `requestGeometryUpdate` au lancement.
+- **`MenuScaffold` borne la hauteur du contenu** (`GeometryReader` : largeur − 32, hauteur − 62 pt d'en-tête + bouton retour) : un écran trop haut ne peut plus repousser l'en-tête hors de l'écran ni déborder en bas. Tous les écrans sont en **panneaux paysage sans `ScrollView`**, avec largeurs responsives et `minimumScaleFactor` pour éviter toute troncature à la largeur utile (≈ 750 pt sur iPhone 16 Pro).
+- **Navigation par pile** (`AppModel.routeStack`) : `launcher`, `importer`, `settings`, `about`, `game`. Aucune feuille modale `.fullScreenCover` pour les menus (l'ancien flux pouvait bloquer le retour) ; chaque écran a un bouton **‹ MENU PRINCIPAL / ‹ RETOUR** en haut à gauche ; depuis la pause, **Quitter vers le menu principal** remplace la route par `[.launcher]` sans quitter l'app. Les réglages ouverts depuis la pause s'empilent au-dessus du jeu (`[.launcher, .game, .settings]`) : le retour ramène sur la pause, la session reste montée.
 
 ### Chaîne d'entrées
 
 `GameController.framework` → `ControllerManager` (détection famille via `productCategory` + `vendorName`) → `GameInput` (sticks + boutons, fusion tactile/manette) → `SceneRenderer` et `TouchControlsView` (surlignage) + `MenuCommand` pour la navigation.
 
-Les glyphes sont portés par `PadFamily.glyphs` : un seul point de vérité, utilisé par le launcher, les hints en jeu, l'overlay tactile et la légende manette (PlayStation ✕○□△, Xbox/Green A/B/X/Y, Nintendo, MFi).
+Les glyphes sont portés par `PadFamily.glyphs` : un seul point de vérité, utilisé par le launcher, les hints en jeu, l'overlay tactile et la légende manette (PlayStation ✕○□△, Xbox/Green A/B/X/Y, Nintendo, MFi). La croix/stick haut-bas parcourt les entrées du launcher, la validation ouvre l'entrée, **B / Échap** déclenche `goBack()` sur les écrans et la reprise en pause.
 
 ### Puce iPhone, GPU Metal et thermie (`DeviceCapabilities`)
 
 - **Puce** : identifiant matériel (`uname` → `iPhone16,2`…) → table A11 → A18/A18 Pro + repli par génération, RAM, écran 60/120 Hz (ProMotion), `tier` 0 (A11–A13) / 1 (A14–A15) / 2 (A15 Pro–A16) / 3 (A17 Pro–A18).
 - **GPU Metal** : famille Apple6 → Apple9 (`supportsFamily`), support Metal 3, `hasUnifiedMemory`, `recommendedMaxWorkingSetSize`, `maxBufferLength`.
-- **Thermie** : `ProcessInfo.thermalStateDidChangeNotification` → `ThermalLevel` (Nominal / Chaud / Très chaud / Critique) ; `NSProcessInfoPowerStateDidChange` (économie d'énergie) ; `UIApplication.didReceiveMemoryWarningNotification`.
+- **Thermie** : `ProcessInfo.thermalStateDidChangeNotification` → `ThermalLevel` ; `NSProcessInfoPowerStateDidChange` (économie d'énergie) ; `UIApplication.didReceiveMemoryWarningNotification`.
 - **Mémoire libre du processus** : `task_info(TASK_VM_INFO)` (`limit - phys_footprint`).
 
 ### Réglage Metal par puce (`SettingsStore` + `SceneRenderer`)
 
-- `iphone_graphics.json` v2 : 5 presets (`ultra_low`, `low`, `balanced`, `pro`, `max`) avec `tier`, `proMotionFPS`, `memoryBudgetMB` ; défaut **`auto`** = preset dont le `tier` correspond à la puce détectée (A17 Pro–A18 → Maximum, A15 Pro–A16 → Qualité, A14–A15 → Équilibré, A12–A13 → Performance ; Secours reste sélectionnable à la main).
+- `iphone_graphics.json` v2 : 5 presets (`ultra_low`, `low`, `balanced`, `pro`, `max`) avec `tier`, `proMotionFPS`, `memoryBudgetMB` ; défaut **`auto`** = preset dont le `tier` correspond à la puce détectée (A17 Pro–A18 → Maximum, A15 Pro–A16 → Qualité, A14–A15 → Équilibré, A12–A13 → Performance).
 - `SceneRenderer.currentTuning()` calcule à chaud :
   - **cadence** : `targetFPS` du preset, portée à `proMotionFPS` (120) sur écran 120 Hz **si** thermie nominale et pas d'économie d'énergie ; plafonnée à 30 FPS en économie d'énergie ou thermie sérieuse/critique ;
   - **résolution** : `resolutionScale` du preset × facteur thermique (×0,8 très chaud, ×0,62 critique) ×0,75 si alerte mémoire, bornée [0,25 ; 1] ; appliquée par `TunedMTKView` (`autoResizeDrawable = false`, `drawableSize` recalculé dans `layoutSubviews`) ;
   - **MSAA** : 1×/2×/4× selon le preset, désactivé si thermie sérieuse/alerte mémoire, validé par `supportsTextureSampleCount`, pipeline recréé (`rasterSampleCount`).
-- Le renderer s'abonne à `settings.$selectedPresetID` (Combine) et aux notifications système pour réaccorder le rendu sans relancer le jeu. Le HUD affiche FPS, cible, rendu %, MSAA, thermie, mémoire libre, puce/preset.
+- Le renderer s'abonne à `settings.$selectedPresetID` (Combine) et aux notifications système pour réaccorder le rendu sans relancer le jeu.
 
-### Import du ZIP et « recompilation des shaders pour iPhone »
+### Catalogue, import sélectif et « recompilation des shaders pour iPhone »
 
-- **`ZipArchive`** (`Sources/Core/ZipArchive.swift`) : lecteur ZIP en lecture seule et en flux (Foundation + Compression), méthodes *stored* et *deflate*, **ZIP64**, vérification **CRC32** + taille décompressée, filtrage `__MACOSX`/`.DS_Store`, refus des chemins dangereux (`..`, absolus), retrait d'un dossier englobant `GameData/`, contrôle d'espace libre avant écriture. Le **manifeste est extrait en dernier** pour que `GameData` ne soit « prêt » qu'à la fin.
-- **`GameDataStore.startImport(from:)`** : mémorise le marque-page, puis décompresse dans `Documents/GameData` sur une tâche détachée. Les fichiers déjà présents avec la **bonne taille** sont sautés (reprise après annulation/relance). `InstallProgress` publie l'étape (`scanning`, `extracting`, `validating`, `shaders`, `done`, `failed`, `cancelled`), le fichier courant, les octets écrits/total et le message. `cancelImport()` annule proprement.
-- **`ShaderForge`** (`Sources/Core/ShaderForge.swift`) : après extraction, compile **sur l'iPhone** la bibliothèque Metal du runtime (`makeLibrary(source:)`), précompile les pipelines `scene_vertex`/`scene_fragment` pour **MSAA 1×, 2× et 4×** en `bgra8Unorm` (blending alpha), sérialise un **cache binaire Metal** (`MTLBinaryArchive` → `shaders_ios.metallib`) et écrit `shaders_ios_report.json` (puce, famille GPU, date, durée, pipelines, taille du cache) dans `Application Support/GTA6Port/ShaderCache`. Le rapport n'est considéré « à jour » que si la **source, la puce et la famille GPU** correspondent.
+- **`tools/make_catalog.py`** scanne tout le dossier `game` (règles de `pack_game_data.py`) et écrit `ios/GTA6Port/Resources/game_catalog.json` (embarqué dans l'app) : 111 fichiers de base, 224 Go décimaux, répartis en 11 groupes — `core` (Monde & moteur, verrouillé), `audio`, `story`, `movies`, `navmeshes`, `anim`, `packs`, `restofworld`, `minigames`, `bvh`, `platform` (fichiers Xbox/PC). Chaque fichier porte son chemin d'installation, sa taille d'origine et d'éventuels alias (ex. `audio_lite.rpf` préféré pour `audio.rpf`).
+- **`GameDataStore.stageSource(url:)`** accepte un **ZIP** ou un **dossier** choisi dans Fichiers (`fileImporter` racine, `[.zip, .folder]`). Pour un dossier, il cherche les chemins du catalogue (racine ou sous-dossier `game/`) ; pour un ZIP, il lit uniquement le **répertoire central** (`ZipArchive(url:)`) et applique `makePlan(requireGamePackage: false)`. Il enregistre le **marque-page security-scoped** et la dernière sélection dans `UserDefaults` (`gta6.zipSource`, `gta6.selection`), puis prépare la sélection par défaut (`autoSelect`) selon l'espace libre.
+- **Sélection** : `toggleGroup`, `selectEssentials`, `selectAllAvailable` ; `selectedMatches` / `selectedBytes` / `requiredAdditionalBytes` (déduit les fichiers déjà complets) ; `fitsStorage` compare l'espace libre (`volumeAvailableCapacityForImportantUsage`) + marge de 300 Mo. Le groupe `core` est toujours inclus ; un fichier absent de la source est affiché grisé « absent ».
+- **`beginSelectedImport()`** (tâche détachée) : n'écrit que les fichiers cochés dans `Documents/GameData` — copie en flux (blocs de 8 Mio) depuis un dossier, ou extraction en flux depuis le ZIP (`ZipArchive.extract` : stored/deflate, ZIP64, CRC32, taille vérifiée, suppression du fichier partiel en cas d'annulation/erreur). Les fichiers déjà présents avec la bonne taille sont sautés (reprise). `manifest.json` (preset `custom`, fichiers + tailles) est écrit en dernier, puis `ShaderForge.compile` s'exécute. `InstallProgress` publie l'étape (`extracting`, `validating`, `shaders`, `done`, `failed`, `cancelled`), le fichier courant, les octets écrits/total et le message.
+- **`ShaderForge`** (`Sources/Core/ShaderForge.swift`) : compile **sur l'iPhone** la bibliothèque Metal du runtime (`makeLibrary(source:)`), précompile les pipelines `scene_vertex`/`scene_fragment` pour **MSAA 1×, 2× et 4×** en `bgra8Unorm`, sérialise un **cache binaire Metal** (`MTLBinaryArchive` → `shaders_ios.metallib`) et écrit `shaders_ios_report.json` dans `Application Support/GTA6Port/ShaderCache`. Le rapport n'est « à jour » que si la source, la puce et la famille GPU correspondent.
 - **Honnêteté** : cette étape précompile les équivalents Metal du runtime pour la puce de l'iPhone ; elle **ne convertit pas** les shaders Xbox (bytecode DXIL/SC) stockés dans `shaders.rpf`, qui ne sont pas exécutables sur Metal.
 
 ### Chaîne de données
@@ -88,30 +103,32 @@ D:\Games\Grand Theft Auto VI\game   (source, jamais modifiée)
         ├─ tools/rebuild_audio_rpf.py (vicerpf, RPF9)
         │     audio.rpf d'origine ──► audio_lite.rpf + audio_lite.rpf.report.json
         │        radios, musique, dispatch et dialogues des piétons (Core.Speech.Ped)
-        │        retirés ; 20 archives internes sur 103 conservées (dialogues du
-        │        joueur, véhicules, ambiances, SFX) ; TOC en clair, signature non conforme
+        │        retirés ; 20 archives internes sur 103 conservées ; TOC en clair,
+        │        signature non conforme
         │
         │  tools/pack_game_data.py
         ├─ analyse : tailles par dossier/extension, règles candidates, doublons
-        ├─ plan    : ce qui est gardé/retiré, taille projetée (preset iphone = 73,72 Go Windows / 79,16 Go décimaux)
-        └─ apply   : staging/GameData + manifest.json (+ zip optionnel)
-                     copie vérifiée SHA-256 ou --hardlink (même volume), --hash-cache
-                                        │
-                                        ▼
-                        D:\gta6-ios\pack\GameData   ── zippé (stocké) → app Fichiers de l'iPhone
-                                        │
-                                        ▼
-                  ZIP choisi dans GTA6 Port ──► ZipArchive en flux
-                                        │
-                                        ▼
-                        Documents/GameData      ──► GameDataStore : présence + taille
-                                                    (+ SHA-256 complet à la demande)
-                                        │
-                                        ▼
-                        ShaderForge : shaders Metal iPhone + cache binaire
+        ├─ plan    : ce qui est gardé/retiré (preset iphone = 73,72 Go Windows / 79,16 Go décimaux)
+        └─ apply   : pack/GameData + manifest.json (--hardlink, --hash-cache)
+                     │                     │
+                     │                     └─ tools/make_zip.py ──► GTA6iOSPort-GameData.zip
+                     │                          (ZIP stocké ZIP64, manifest.json en dernier)
+                     ▼
+        tools/make_catalog.py ──► ios/GTA6Port/Resources/game_catalog.json
+                     │
+                     ▼
+   ZIP ou dossier choisi dans Fichiers (GTA6 Port)
+                     │
+                     ▼
+   GameDataStore : catalogue → groupes cochés → espace libre → import sélectif
+                     │
+                     ▼
+   Documents/GameData (manifest.json en dernier)
+   ──► présence + taille (instantané) / SHA-256 complet à la demande
+   ──► ShaderForge : shaders Metal iPhone + cache binaire
 ```
 
-`manifest.json` (schéma v1) : `files[{path,size,sha256,tier,repacked?,source?}]`, `preset`, `presetDescription`, `extractedBytes`, `target{maxExtractedBytes,underTarget}`, `repackedArchives[{path,source,bytes,keptEntries,droppedEntries,removedPrefixes}]`, `notes`, `generatedAt`.
+`manifest.json` du packer (schéma v1) : `files[{path,size,sha256,tier,repacked?,source?}]`, `preset`, `presetDescription`, `extractedBytes`, `target{maxExtractedBytes,underTarget}`, `repackedArchives[...]`, `notes`, `generatedAt`. Le manifeste réécrit par l'app lors d'un import sélectif contient : `preset: "custom"`, `presetDescription` (groupes choisis), `sourceRoot` (nom de la source), `fileCount`, `extractedBytes`, `files[{path,size}]` (sans SHA-256), `notes` (dont les limites shaders Xbox).
 
 ---
 
@@ -140,29 +157,33 @@ Le re-pack `audio.rpf` est lui aussi encadré : `vicerpf repack --only` produit 
 Launcher, manettes + glyphes, tactile, vérification des fichiers, bootstrap Metal, outillage de réduction des données, CI `.ipa`.
 
 ### Itération 2 — iPhone/Metal + paysage + audio réduit < 100 Go (livrée, commits `db6968d` → `5adce7e`)
-- **Paysage forcé** au lancement (même verrou de rotation activé), tous les écrans sans défilement, menus inspirés de `uxsmr/gta5-ios-port`.
+- **Paysage forcé** au lancement, menus inspirés de `uxsmr/gta5-ios-port`.
 - **Suppression complète du transfert PC** (serveur Wi-Fi, script d'envoi, UI d'upload).
 - **Réglages pensés pour les puces Apple et Metal** : détection puce/GPU/ProMotion/thermie/mémoire, preset Auto par puce, résolution adaptative, MSAA, 120 FPS ProMotion, baisse automatique en cas de chauffe.
-- **Re-pack `audio.rpf`** : radios, musique et dispatch retirées (21 archives internes sur 103 conservées, 16,07 Go décimaux). Preset **`iphone`** : 86,91 Go Windows / 93,32 Go décimaux.
+- **Re-pack `audio.rpf`** : radios, musique et dispatch retirées (21 archives internes sur 103 conservées). Preset **`iphone`** : 86,91 Go Windows / 93,32 Go décimaux.
 
-### Itération 3 — Import classique par ZIP + shaders iPhone + UI compacte (cette version, V1.2)
-- **Premier lancement** : l'app demande le **ZIP du jeu** et ouvre le **sélecteur Fichiers** ; le chemin est mémorisé (marque-page security-scoped) et l'import reprend après interruption.
-- **`ZipArchive` en flux** (stored/deflate, ZIP64, CRC32, reprise) : décompression **directement dans `Documents/GameData`**, manifeste en dernier, contrôle d'espace libre.
-- **« Recompiler les shaders pour iPhone »** : `ShaderForge` compile la bibliothèque Metal sur l'appareil, précompile les pipelines MSAA 1×/2×/4× et écrit un `MTLBinaryArchive` indexé par puce/GPU + rapport affiché dans l'app.
-- **UI réparée** : `MenuScaffold` borne la hauteur utile, largeur responsive, `minimumScaleFactor`, libellés courts — plus de titre coupé, de tuile comprimée ni de bouton hors écran en paysage.
-- **Audio encore réduit** : `tools/rebuild_audio_rpf.py` retire en plus les **dialogues des piétons** (`Core.Speech.Ped`, 13,19 GiB) → `audio_lite.rpf` = **1 906 539 008 octets (1,78 Go Windows / 1,91 Go décimaux)**, 20 archives internes conservées sur 103, `--audio` réutilise un RPF déjà extrait, `--keep-ped-speech` disponible. Preset **`iphone`** : **73,72 Go Windows / 79,16 Go décimaux une fois décompressé**.
-- **Packer** : `--hash-cache` (réutilise les SHA-256 d'un manifeste précédent pour accélérer un repack `--hardlink`), journal `.pack_journal.json` supprimé une fois le manifeste écrit.
+### Itération 3 — Import classique par ZIP + shaders iPhone + UI compacte (livrée, V1.2, `e38a830` → `aa5fbf2`)
+- **Premier lancement** : l'app demande le **ZIP du jeu** et ouvre le **sélecteur Fichiers** ; chemin mémorisé, reprise.
+- **`ZipArchive` en flux** (stored/deflate, ZIP64, CRC32, reprise) : décompression directe dans `Documents/GameData`, manifeste en dernier.
+- **« Recompiler les shaders pour iPhone »** : `ShaderForge` compile la bibliothèque Metal sur l'appareil, pipelines MSAA 1×/2×/4×, `MTLBinaryArchive` + rapport.
+- **Audio encore réduit** : dialogues des piétons retirés → `audio_lite.rpf` = **1 906 539 008 octets (1,78 Go Windows / 1,91 Go décimaux)** ; preset **`iphone`** = **73,72 Go Windows / 79,16 Go décimaux**.
 
-### Itération 4 — Premiers assets réels dans Metal
+### Itération 4 — Catalogue complet, import sélectif, ZIP fourni, menus refaits (cette version, V1.3)
+- **`game_catalog.json` embarqué** : les 111 fichiers de base du dossier `game` identifiés et groupés (Monde & moteur, Audio, Scénario, Cinématiques, Navigation, Animations, Packs, Décor, Mini-jeux, BVH4, Xbox/PC).
+- **Import sélectif depuis un ZIP ou un dossier** : source choisie dans Fichiers, groupes cochés, taille réelle depuis la source, **espace libre de l'iPhone vérifié** (+ marge), import en flux de la seule sélection, reprise, annulation, manifeste puis shaders iPhone.
+- **ZIP tout prêt fourni** : `tools/make_zip.py` produit `D:\gta6-ios\GTA6iOSPort-GameData.zip` (stocké ZIP64) — plus besoin de zipper `pack\GameData` soi-même.
+- **Navigation & menus refaits** : pile de routes au lieu de feuilles modales, bouton **‹ RETOUR** partout, **B / Échap** = retour, **Quitter vers le menu principal** depuis la pause sans quitter l'app, thème vitré et accents par section (Launcher, Jeu & fichiers, Réglages, À propos).
+
+### Itération 5 — Premiers assets réels dans Metal
 - Convertisseur des premiers formats RAGE rencontrés (mesh + textures) vers un format intermédiaire (glTF/GLB ou binaire maison + KTX2/PNG).
 - `SceneRenderer` charge un quartier (géométrie + textures + matériaux) à la place de la ville procédurale, avec caméra libre.
-- Streaming depuis le dossier `GameData` : on ne décompresse que ce qui est devant la caméra.
+- Streaming depuis le dossier `GameData` : on ne lit que ce qui est devant la caméra.
 
-### Itération 5 — Monde & gameplay
+### Itération 6 — Monde & gameplay
 - Streaming de cellules, collisions, véhicules (physique simple), PNJ/trafic avec densité pilotée par le preset.
 - HUD, missions, sauvegardes locales.
 
-### Itération 6 — Réduction plus profonde (optionnelle)
+### Itération 7 — Réduction plus profonde (optionnelle)
 - `levels.rpf` (~71 Go) : LOD/textures adaptées au téléphone, cinématiques `movies.rpf` partielles — pour gagner encore de l'espace.
 - `under100` avec scénario/animations (actuellement 98,53 Go Windows / 105,80 Go décimaux).
 
@@ -174,9 +195,9 @@ Launcher, manettes + glyphes, tactile, vérification des fichiers, bootstrap Met
 ## 4. Décisions techniques
 
 - **XcodeGen** : le `.xcodeproj` est généré en CI à partir de `ios/project.yml` → pas de fichier de projet binaire dans le dépôt, zéro conflit.
-- **Zéro dépendance externe côté app** : uniquement SwiftUI, Metal, MetalKit, GameController, Combine, CryptoKit, Compression, UniformTypeIdentifiers (le serveur Wi-Fi `Network` a été retiré).
+- **Zéro dépendance externe côté app** : uniquement SwiftUI, Metal, MetalKit, GameController, Combine, CryptoKit, Compression, UniformTypeIdentifiers.
 - **Cible iOS 16.0**, iPhone uniquement (`TARGETED_DEVICE_FAMILY=1`), `arm64`, `UIRequiredDeviceCapabilities: [arm64, metal]`.
 - **Signature** : `CODE_SIGNING_ALLOWED=NO` → `.ipa` non signé, à re-signer côté utilisateur (Sideloadly/AltStore/TrollStore).
-- **Source de données immuable** : le packer refuse un `--out` dans le dossier source, vérifie l'espace disque, copie (ou lie) puis recalcule les SHA-256, n'ouvre jamais une archive du jeu en écriture. Le re-pack audio travaille exclusivement dans `--work` et écrit dans `--out`.
-- **`fileImporter` unique** : porté par `RootView` (`.zip`), pour éviter deux sélecteurs concurrents entre le launcher et l'écran ZIP & fichiers ; celui-ci referme sa feuille puis rouvre Fichiers via `AppModel.chooseZipFromFilesSheet()`.
+- **Source de données immuable** : le packer refuse un `--out` dans le dossier source, vérifie l'espace disque, copie (ou lie) puis recalcule les SHA-256, n'ouvre jamais une archive du jeu en écriture. Le re-pack audio travaille exclusivement dans `--work` et écrit dans `--out`. `tools/make_zip.py` refuse un `--out` dans `--src`.
+- **`fileImporter` unique** : porté par `RootView` (`[.zip, .folder]`), ouvert par `AppModel.showSourceImporter` ; aucun sélecteur concurrent, aucune temporisation de fermeture de feuille.
 - **Honnêteté sur les limites** : `audio.rpf` reconstruit = TOC en clair + signature non conforme ; les shaders Xbox de `shaders.rpf` ne sont pas exécutables sur Metal (l'étape « shaders » précompile les équivalents Metal du runtime pour la puce) ; les données restent au format Xbox/RAGE, le runtime iOS actuel est un bootstrap Metal.

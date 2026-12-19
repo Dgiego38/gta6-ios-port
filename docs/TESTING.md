@@ -3,56 +3,61 @@
 ## A. Installer l'artifact
 
 1. GitHub → **Actions** → **Build iOS IPA** (dernier run vert) → artifact **`GTA6iOSPort-ipa`**.
-2. Dézipper : `GTA6iOSPort.ipa` + `build-info.txt` (version **1.2.0**, build **3**).
+2. Dézipper : `GTA6iOSPort.ipa` + `build-info.txt` (version **1.3.0**, build **4**).
 3. Installer via Sideloadly / AltStore / SideStore / TrollStore (l'`.ipa` est non signé).
 4. Aucune demande de réseau local : pas de transfert PC/Wi-Fi.
 
-## B. Checklist V1.2 (à me renvoyer avec ce qui coince)
+## B. Checklist V1.3 (à me renvoyer avec ce qui coince)
 
-### Premier lancement & import du ZIP
-- [ ] Au **premier lancement**, l'app **demande le ZIP du jeu** et ouvre le **sélecteur Fichiers** iOS (une seule fois par installation).
-- [ ] Choisir un ZIP qui n'est pas le paquet du jeu → message clair (ex. « manifest.json absent »), pas de plantage.
-- [ ] Choisir le **ZIP du jeu** (`GTA6iOSPort-GameData.zip` ou `GameData` zippé en « stocké ») → l'écran d'import affiche :
-  - [ ] `Analyse du ZIP…`, puis `Décompression i/N` avec la barre, les octets écrits / total et le nom du fichier courant ;
-  - [ ] la jauge d'octets avance jusqu'à 100 % (prévoir **~79 Go libres** sur l'iPhone, le ZIP n'est pas copié) ;
-  - [ ] `Vérification des fichiers…` : statut **PRÊT** ;
-  - [ ] `2/2 • Recompilation des shaders pour l'iPhone` : pipelines MSAA 1×/2×/4×, cache binaire écrit, durée ;
-  - [ ] **JOUER MAINTENANT**.
-- [ ] **Annuler l'import** en cours → état « INTERROMPU » ; relancer l'app puis **Reprendre** (dans ZIP & fichiers) → les archives déjà complètes sont sautées, l'import repart de là où il s'était arrêté.
-- [ ] Quitter/réouvrir l'app : le **chemin du ZIP est mémorisé** (nom + taille affichés dans ZIP & fichiers), et **Reprendre l'import** fonctionne sans rechoisir le fichier.
-- [ ] **Oublier le chemin** → « Aucun ZIP sélectionné » ; **Choisir le ZIP du jeu** rouvre Fichiers.
-- [ ] Une fois installé : **Réimporter** relance l'import du ZIP mémorisé ; **Retirer** efface `Documents/GameData` et le cache de shaders (retour « NON INSTALLÉ »).
+### Fichiers prêts (PC → iPhone)
+- [ ] Sur le PC : `D:\gta6-ios\GTA6iOSPort-GameData.zip` existe (ZIP « stocké » ZIP64, ~79 Go décimaux) — plus besoin de zipper `pack\GameData` soi-même.
+- [ ] Copier ce ZIP dans **Fichiers** sur l'iPhone (câble / Finder, Apple Devices, AirDrop ou iCloud Drive).
 
-### Paysage & ergonomie (corrigé en V1.2)
-- [ ] **Verrou de rotation activé** sur l'iPhone : l'app se lance quand même en **paysage** (tous les écrans).
-- [ ] Aucun écran ne défile et **rien n'est coupé** : Launcher, ZIP & fichiers, Réglages, À propos, Pause tiennent entièrement à l'écran.
-- [ ] Launcher : pas de titre tronqué ; **INSTALLER LE JEU** / **JOUER** entièrement visible ; pastilles `iOS PORT`, version, état, preset, manette lisibles ; menu à droite (ZIP & fichiers / Réglages / À propos + engrenage) non tronqué.
-- [ ] Réglages : barre latérale (Graphismes / Tactile / Manette / HUD & retours) + panneau détaillé ; **toutes les tuiles** de la puce/mémoire et des presets sont lisibles, sans « Maximu m » ni tuile comprimée.
-- [ ] ZIP & fichiers : cartes source / installation / archives et boutons entièrement visibles (rien sous le bord de l'écran).
-- [ ] Rotation / inclinaison : l'app reste en paysage dans les deux sens horizontaux.
+### Premier lancement & source
+- [ ] Au **premier lancement**, l'app ouvre l'écran **Jeu & fichiers** et le **sélecteur Fichiers** iOS (une seule fois par installation).
+- [ ] Choisir un fichier qui n'est pas le jeu (ex. une image) : message clair « Aucun fichier du jeu reconnu… », pas de plantage ; on peut réessayer avec **Choisir un ZIP ou un dossier**.
+- [ ] Choisir **`GTA6iOSPort-GameData.zip`** : l'écran affiche la source (ZIP, nom, `9 fichiers du jeu reconnus`, taille), la grille des groupes avec **Monde & moteur** (verrouillé, 8 fichiers) et **Audio** cochés, les autres groupes grisés « absent de la source ».
+- [ ] Choisir un **dossier** du jeu (si disponible dans Fichiers, par ex. via un dossier déposé sur l'iPhone) : même identification, badge **DOSSIER**, et import par copie en flux.
+- [ ] **Oublier** efface la source mémorisée ; **Changer de source** rouvre Fichiers.
+- [ ] Quitter / rouvrir l'app : la source et la sélection sont **retrouvées** automatiquement (marque-page security-scoped).
+
+### Ce qu'on garde + place libre
+- [ ] Carte **Place & import** : espace **libre** de l'iPhone, taille de la **sélection**, jauge, statut **ÇA TIENT** / **PLACE INSUFFISANTE**.
+- [ ] Décocher/cocher **Audio** met à jour la taille et la jauge instantanément ; **Monde & moteur** ne peut pas être décoché.
+- [ ] Boutons **Essentiels** (Monde + Audio) et **Tout** (tout ce qui est présent dans la source).
+- [ ] Si la sélection dépasse la place libre : statut **PLACE INSUFFISANTE**, bouton d'import grisé, phrase indiquant combien il manque.
+- [ ] **IMPORTER LA SÉLECTION** démarre l'import (uniquement les fichiers cochés).
+
+### Import, annulation, reprise
+- [ ] Écran de progression : étapes **Fichiers → Manifeste → Shaders → Prêt**, pourcentage, octets écrits / total, fichier courant (prévoir **~79 Go libres** sur l'iPhone, le ZIP n'est pas copié).
+- [ ] **Annuler l'import** en cours → état **INTERROMPU** ; **REPRENDRE L'IMPORT** repart sans réécrire les archives déjà complètes.
+- [ ] Pendant l'import, **Retour** est possible (l'import continue en arrière-plan) ; le launcher affiche la barre de progression ; **JEU & FICHIERS** rouvre la progression.
+- [ ] Étapes finales : `Vérification des fichiers…` (manifeste + taille) → **PRÊT** ; `Recompilation des shaders pour l'iPhone` (pipelines MSAA 1×/2×/4×, cache binaire, durée) → **TERMINÉ**.
+- [ ] Bouton **JOUER MAINTENANT** → lance la scène Metal.
+- [ ] Après import : **Vérifier** (instantané), **SHA-256** (progression, puis OK), **Retirer** (efface `Documents/GameData` + cache shaders, retour NON INSTALLÉ).
+
+### Menus, navigation & retour (refaits en V1.3)
+- [ ] Tous les écrans (Launcher, Jeu & fichiers, Réglages, À propos) ont un bouton **‹ MENU PRINCIPAL** / **‹ RETOUR** en haut à gauche, toujours visible.
+- [ ] Depuis **Jeu & fichiers**, **Réglages** ou **À propos** : le bouton retour ramène au menu principal **sans quitter l'app**.
+- [ ] En jeu : bouton ⏸ ou bouton **Menu** de la manette → Pause → **Quitter vers le menu principal** revient au launcher sans quitter l'app ; relancer **JOUER** remarche.
+- [ ] En jeu : Pause → **Réglages** ouvre les réglages ; **‹ RETOUR À LA PAUSE** revient sur la pause du jeu (session conservée).
+- [ ] Manette : **B / ○ / Échap** ferme aussi les écrans (retour) et la pause ; croix/stick haut-bas + validation naviguent dans le launcher.
+- [ ] Aucun écran ne défile et rien n'est coupé : titres, pastilles, tuiles, boutons entièrement lisibles en paysage (verrou de rotation activé compris).
 
 ### Puce, Metal & thermie
-- [ ] Réglages → Graphismes : la puce détectée (ex. A17 Pro), la famille GPU Metal, la RAM, 60/120 Hz, la thermie et la mémoire libre s'affichent.
-- [ ] Le preset par défaut est **Auto (puce)** et pointe le preset conseillé pour ton iPhone.
+- [ ] Réglages → Graphismes : puce détectée (ex. A17 Pro), famille GPU Metal, RAM, 60/120 Hz, thermie et mémoire libre s'affichent ; preset **Auto (puce)** coché.
 - [ ] Choisir un preset manuel change immédiatement le HUD en jeu (rendu %, MSAA, cible FPS).
 - [ ] Sur iPhone ProMotion : cible 120 FPS en preset Qualité/Maximum quand l'iPhone est froid.
-- [ ] En jeu, si l'iPhone chauffe : cible 30 FPS, rendu réduit, MSAA désactivé (HUD thermie).
-- [ ] Mode économie d'énergie : cible plafonnée à 30 FPS.
+- [ ] En jeu, si l'iPhone chauffe : cible 30 FPS, rendu réduit, MSAA désactivé (HUD thermie). Économie d'énergie : plafond 30 FPS.
 
 ### Launcher & manettes
-- [ ] **Sans fichiers** : toucher **INSTALLER LE JEU** ouvre directement le sélecteur Fichiers (ou l'écran de progression si un import tourne).
-- [ ] **Manette** Bluetooth/USB-C : nom + famille (PlayStation / Xbox / Nintendo / MFi) + batterie dans la carte MANETTE ; croix/stick haut-bas déplace la sélection, bouton de validation (✕ / A / …), bouton Menu ouvre ZIP & fichiers.
-- [ ] Glyphes dynamiques corrects (✕○□△ / A B X Y / …) sur le launcher, la pause et les hints.
-
-### ZIP & fichiers du jeu (état)
-- [ ] Carte source : nom du ZIP, taille, état du chemin mémorisé, boutons Choisir / Reprendre / Oublier.
-- [ ] Carte Installation : barre d'octets, pourcentage, ligne **Shaders iPhone** (puce, pipelines, durée ou « à recompiler »).
-- [ ] **Vérifier** → instantané ; **SHA-256** → progression puis OK (ou fichier fautif nommé) ; panneau Archives : 9 archives avec taille et présence.
+- [ ] Launcher : **GTA VI**, état (NON INSTALLÉ / PRÊT / …), bouton principal **IMPORTER LE JEU** ou **JOUER**, menu **JEU & FICHIERS / RÉGLAGES / À PROPOS & DIAGNOSTIC**, carte manette compacte, hints en pied.
+- [ ] Avec les fichiers prêts, **JOUER** ouvre directement la scène ; sinon il ouvre **Jeu & fichiers**.
+- [ ] Manette Bluetooth/USB-C : nom + famille (PlayStation / Xbox / Nintendo / MFi) + batterie ; glyphes dynamiques corrects sur le launcher, la pause et les hints.
 
 ### Jeu (bootstrap Metal)
 - [ ] Avec les fichiers vérifiés (**PRÊT**), **JOUER** ouvre la scène Metal (skyline néon, route, soleil).
-- [ ] Sticks tactiles : gauche = déplacement, droit = caméra ; boutons A (accélérer), B (freiner), X (palette).
-- [ ] Manette : mêmes contrôles + bouton Menu = pause. Glyphes conformes au constructeur.
+- [ ] Sticks tactiles : gauche = déplacement, droit = caméra ; boutons A (accélérer), B (freiner), X (palette). Manette : mêmes contrôles + bouton Menu = pause.
 - [ ] HUD : FPS, cible, triangles, preset, rendu %, MSAA, thermie, mémoire libre, palette ; bouton pause masque/affiche les contrôles tactiles.
 
 ### Diagnostic à joindre en cas de bug
@@ -61,10 +66,10 @@
 - Ce que tu faisais, ce que tu attendais, ce qui s'est passé (capture d'écran bienvenue).
 - Si l'app plante : Réglages iPhone → Confidentialité et sécurité → Analyses et améliorations → données d'analyse → chercher `GTA6Port`.
 
-## C. Côté PC : construire et vérifier le paquet `iphone`
+## C. Côté PC : reconstruire le paquet, le ZIP et le catalogue
 
 ```powershell
-# 1. Audio réduit (une fois) : ~1,91 Go décimaux, rapport audio_lite.rpf.report.json
+# 1. Audio réduit (déjà fait) : 1 906 539 008 octets, rapport audio_lite.rpf.report.json
 python tools/rebuild_audio_rpf.py --vicerpf C:\tools\vicerpf.exe --names C:\tools\names.txt `
   --game-root "D:\Games\Grand Theft Auto VI\game" `
   --audio "D:\gta6-ios\modified\audio.rpf" `
@@ -78,8 +83,14 @@ python tools/pack_game_data.py plan --preset iphone --audio-rpf "D:\gta6-ios\mod
 python tools/pack_game_data.py apply --preset iphone --target-gb 100 `
   --audio-rpf "D:\gta6-ios\modified\audio_lite.rpf" --out "D:\gta6-ios\pack" `
   --hardlink --no-zip --hash-cache "D:\gta6-ios\pack\GameData\manifest.json" --yes
+
+# 4. ZIP stocké ZIP64 fourni à l'utilisateur
+python tools/make_zip.py --src "D:\gta6-ios\pack\GameData" `
+  --out "D:\gta6-ios\GTA6iOSPort-GameData.zip"
+
+# 5. Catalogue complet embarqué dans l'app (111 fichiers, 11 groupes)
+python tools/make_catalog.py --root "D:\Games\Grand Theft Auto VI\game" `
+  --out "ios\GTA6Port\Resources\game_catalog.json"
 ```
 
-Le dossier prêt à zipper est `D:\gta6-ios\pack\GameData` (`manifest.json` + 9 archives, **73,72 Go Windows / 79,16 Go décimaux**). Le re-pack est tracé par `D:\gta6-ios\modified\audio_lite.rpf` + `.report.json` (packs retirés : radios, musique, dispatch, dialogues des piétons `Core.Speech.Ped`).
-
-Pour l'iPhone : zipper `GameData` en compression **stockée** (`apply ... --zip`) ou via un outil ZIP, puis copier le ZIP dans l'app **Fichiers** (câble, AirDrop ou iCloud Drive). Au premier lancement, GTA6 Port ouvre Fichiers et lit le ZIP en flux.
+Le dossier `D:\gta6-ios\pack\GameData` contient `manifest.json` + 9 archives, **73,72 Go Windows / 79,16 Go décimaux**. Le re-pack est tracé par `D:\gta6-ios\modified\audio_lite.rpf` + `.report.json` (packs retirés : radios, musique, dispatch, dialogues des piétons `Core.Speech.Ped`).
