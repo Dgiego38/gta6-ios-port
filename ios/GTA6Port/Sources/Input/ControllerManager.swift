@@ -201,13 +201,6 @@ final class ControllerManager: ObservableObject {
                 self?.readMicro(pad)
             }
         }
-
-        controller.buttonMenu?.pressedChangedHandler = { [weak self] _, _, pressed in
-            guard pressed else { return }
-            DispatchQueue.main.async {
-                self?.fire(.menu)
-            }
-        }
     }
 
     // MARK: Lecture de l'état
@@ -249,6 +242,7 @@ final class ControllerManager: ObservableObject {
                                   buttons: buttons)
             if buttons.contains(.a), !previous.contains(.a) { self.fire(.confirm) }
             if buttons.contains(.b), !previous.contains(.b) { self.fire(.cancel) }
+            if buttons.contains(.menu), !previous.contains(.menu) { self.fire(.menu) }
             if buttons.contains(.options), !previous.contains(.options) {
                 self.fire(.options)
             }
@@ -280,6 +274,7 @@ final class ControllerManager: ObservableObject {
             self.input.setGamepad(left: left, right: .zero, LT: 0, RT: 0,
                                   buttons: buttons)
             if buttons.contains(.a), !previous.contains(.a) { self.fire(.confirm) }
+            if buttons.contains(.menu), !previous.contains(.menu) { self.fire(.menu) }
             if let dir = self.menuDirection(dpadX: dpadX, dpadY: dpadY,
                                             stickX: 0, stickY: 0) {
                 self.fire(dir)
