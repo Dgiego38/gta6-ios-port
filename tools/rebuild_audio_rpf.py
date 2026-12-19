@@ -3,10 +3,12 @@
 """
 GTA6 iOS Port - Reconstruction d'un `audio.rpf` allégé (RPF9 Xbox Series).
 
-But : retirer les radios (Core.RadioStation.*), la musique (Core.Score*) et la
-radio dispatch/police (Core.Dispatch.*) pour que le paquet `iphone` (monde +
-audio + base) passe SOUS 100 Go décimaux, tout en gardant les dialogues
-(Speech.*), les ambiances, les véhicules et les SFX.
+But : retirer les radios (Core.RadioStation.*), la musique (Core.Score*), la
+radio dispatch/police (Core.Dispatch.*) et les dialogues des piétons
+(Core.Speech.Ped, ~13,2 GiB) pour que le paquet `iphone` (monde + audio + base)
+tienne largement SOUS 100 Go décimaux (~79 Go), tout en gardant les dialogues
+du joueur (Speech.Player/VOFX), les ambiances, les véhicules et les SFX.
+`--keep-ped-speech` conserve Core.Speech.Ped (archive ~16 Go au lieu de ~1,8 Go).
 
 Ce script NE MODIFIE JAMAIS le dossier du jeu (`--game-root`) : il lit les
 archives sources, travaille dans `--work`, écrit l'archive reconstruite dans
@@ -60,7 +62,7 @@ GIB = 1024 ** 3
 # adressé par le hash name64("core.metadata") = 224809cfb0444ed7 (les noms
 # « à points » de la table de noms ne se résolvent pas en chemin par vicerpf).
 PACKLIST_ENTRY = "224809cfb0444ed7/config/packlist_rel.txt"
-REMOVE_PREFIXES_DEFAULT = ("Core.RadioStation.", "Core.Score", "Core.Dispatch.")
+REMOVE_PREFIXES_DEFAULT = ("Core.RadioStation.", "Core.Score", "Core.Dispatch.", "Core.Speech.Ped")
 
 
 def now() -> str:
@@ -109,6 +111,12 @@ def main() -> int:
     ap.add_argument("--vicerpf", required=True, help="Chemin vers vicerpf.exe")
     ap.add_argument("--game-root", default=r"C:\Games\Grand Theft Auto VI\game",
                     help="Dossier contenant audio.rpf et game_scarlett_master.exe (lecture seule)")
+    ap.add_argument("--audio", default=None,
+                    help="Archive audio.rpf source (défaut : --game-root/audio.rpf). Permet de "
+                         "repartir d'une archive déjà réduite pour retirer d'autres packs.")
+    ap.add_argument("--keep-ped-speech", action="store_true",
+                    help="Conserver Core.Speech.Ped (dialogues des piétons, ~13,2 GiB) : "
+                         "archive ~16 Go au lieu de ~1,8 Go")
     ap.add_argument("--exe", default=None, help="game_scarlett_master.exe (défaut : --game-root/game_scarlett_master.exe)")
     ap.add_argument("--names", required=True, help="Liste de noms vicerpf (un nom par ligne)")
     ap.add_argument("--work", required=True, help="Dossier de travail temporaire (même volume que --out conseillé)")
@@ -128,12 +136,14 @@ def main() -> int:
     game = Path(args.game_root)
     exe = str(Path(args.exe).resolve()) if args.exe else str((game / "game_scarlett_master.exe").resolve())
     names = str(Path(args.names).resolve())
-    audio = str((game / "audio.rpf").resolve())
+    audio = str((Path(args.audio).resolve() if args.audio else (game / "audio.rpf").resolve()))
     work = Path(args.work).resolve()
     out = Path(args.out).resolve()
     for p, label in ((v, "vicerpf"), (exe, "exécutable"), (names, "liste de noms"), (audio, "audio.rpf")):
         if not Path(p).is_file():
             raise SystemExit(f"{label} introuvable : {p}")
+    if out == Path(audio):
+        raise SystemExit("--out ne peut pas être la même archive que l'archive source lue.")
     out.parent.mkdir(parents=True, exist_ok=True)
     reuse_dir = Path(args.reuse_extract).resolve() if args.reuse_extract else None
     if reuse_dir is None and work.exists():
@@ -174,6 +184,8 @@ def main() -> int:
 
     def removed(pack: str) -> bool:
         if args.keep_radio_score:
+            return False
+        if args.keep_ped_speech and pack == "Core.Speech.Ped":
             return False
         return pack.startswith(remove_prefixes)
 

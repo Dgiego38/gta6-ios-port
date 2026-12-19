@@ -95,12 +95,13 @@ struct StatusPill: View {
             }
             Text(text)
                 .font(.system(size: 10.5, weight: .heavy, design: .rounded))
-                .tracking(0.5)
+                .tracking(0.4)
                 .lineLimit(1)
+                .minimumScaleFactor(0.68)
         }
         .foregroundStyle(color)
-        .padding(.horizontal, 9)
-        .padding(.vertical, 4)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3.5)
         .background(
             Capsule().fill(color.opacity(0.14))
                 .overlay(Capsule().stroke(color.opacity(0.35), lineWidth: 1))
@@ -136,11 +137,12 @@ struct MenuButton: View {
                         .font(.system(size: 14, weight: .bold, design: .rounded))
                         .foregroundStyle(Palette.text)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                     Text(subtitle)
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(Palette.textDim)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.68)
                 }
 
                 Spacer(minLength: 4)
@@ -149,8 +151,8 @@ struct MenuButton: View {
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Palette.textFaint)
             }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
             .background(
                 RoundedRectangle(cornerRadius: 15, style: .continuous)
                     .fill(highlighted ? Palette.surfaceHi : Palette.surface.opacity(0.85))
@@ -199,53 +201,69 @@ struct MenuScaffold<Content: View>: View {
     var body: some View {
         ZStack {
             AppBackground()
-            VStack(spacing: 8) {
-                HStack(spacing: 10) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(accent.opacity(0.16))
-                            .frame(width: 34, height: 34)
-                        Image(systemName: "gearshape.fill")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(accent)
-                    }
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(title.uppercased())
-                            .font(.system(size: 15, weight: .black, design: .rounded))
-                            .tracking(1.2)
-                            .foregroundStyle(Palette.text)
-                            .lineLimit(1)
-                        if !subtitle.isEmpty {
-                            Text(subtitle)
-                                .font(.system(size: 10.5, weight: .medium))
-                                .foregroundStyle(Palette.textDim)
+            GeometryReader { geo in
+                let width = geo.size.width
+                let height = geo.size.height
+                // Hauteur du contenu fixée par le parent : un écran trop haut
+                // ne peut plus repousser l'en-tête hors de l'écran.
+                let contentHeight = max(0, height - 56)
+                VStack(spacing: 8) {
+                    HStack(spacing: 10) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(accent.opacity(0.16))
+                                .frame(width: 32, height: 32)
+                            Image(systemName: "gearshape.fill")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(accent)
+                        }
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(title.uppercased())
+                                .font(.system(size: 14.5, weight: .black, design: .rounded))
+                                .tracking(1.1)
+                                .foregroundStyle(Palette.text)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.8)
+                                .minimumScaleFactor(0.75)
+                            if !subtitle.isEmpty {
+                                Text(subtitle)
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(Palette.textDim)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
+                            }
                         }
-                    }
-                    Spacer(minLength: 8)
-                    Button(action: onClose) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 11, weight: .black))
-                            Text("FERMER")
-                                .font(.system(size: 11, weight: .heavy, design: .rounded))
-                                .tracking(0.6)
+                        .layoutPriority(1)
+                        Spacer(minLength: 6)
+                        Button(action: onClose) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 10, weight: .black))
+                                Text("FERMER")
+                                    .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                                    .tracking(0.5)
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(Palette.neon)
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 7)
+                            .background(Capsule().fill(Palette.neon.opacity(0.12)))
+                            .overlay(Capsule().stroke(Palette.neon.opacity(0.38), lineWidth: 1))
                         }
-                        .foregroundStyle(Palette.neon)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(Capsule().fill(Palette.neon.opacity(0.12)))
-                        .overlay(Capsule().stroke(Palette.neon.opacity(0.38), lineWidth: 1))
+                        .buttonStyle(.plain)
+                        .fixedSize()
                     }
-                    .buttonStyle(.plain)
+                    .frame(height: 34)
+
+                    content
+                        .frame(width: max(0, width - 36),
+                               height: contentHeight,
+                               alignment: .topLeading)
                 }
-                content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(.horizontal, 18)
+                .padding(.top, 6)
+                .padding(.bottom, 8)
+                .frame(width: width, height: height, alignment: .top)
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 6)
-            .padding(.bottom, 8)
         }
         .preferredColorScheme(.dark)
     }
@@ -267,10 +285,12 @@ struct PrimaryButton: View {
                 Text(title)
                     .font(.system(size: 17, weight: .heavy, design: .rounded))
                     .tracking(0.4)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             .foregroundStyle(Color.black.opacity(0.88))
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 15)
+            .padding(.vertical, 13)
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(LinearGradient(colors: [tint, tint.opacity(0.78)],
@@ -343,12 +363,13 @@ struct ToggleRow: View {
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Palette.text)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 if let subtitle {
                     Text(subtitle)
                         .font(.system(size: 10))
                         .foregroundStyle(Palette.textDim)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.7)
                 }
             }
         }
@@ -366,17 +387,18 @@ struct InfoTile: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(title.uppercased())
                 .font(.system(size: 8, weight: .heavy, design: .rounded))
-                .tracking(0.7)
+                .tracking(0.5)
                 .foregroundStyle(Palette.textFaint)
                 .lineLimit(1)
+                .minimumScaleFactor(0.55)
             Text(value)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .font(.system(size: 11.5, weight: .bold, design: .rounded))
                 .foregroundStyle(tint)
                 .lineLimit(1)
-                .minimumScaleFactor(0.65)
+                .minimumScaleFactor(0.55)
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 5)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -410,11 +432,12 @@ struct SidebarRow: View {
                         .font(.system(size: 13, weight: .bold, design: .rounded))
                         .foregroundStyle(Palette.text)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.78)
                     Text(subtitle)
                         .font(.system(size: 9.5, weight: .medium))
                         .foregroundStyle(Palette.textDim)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 0)
                 if selected {

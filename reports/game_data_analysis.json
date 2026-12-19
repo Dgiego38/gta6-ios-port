@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-19T12:18:54+00:00",
+  "generatedAt": "2026-12-19T13:03:17+00:00",
   "root": "D:\\Games\\Grand Theft Auto VI\\game",
   "totals": {
     "files": 111,
@@ -734,9 +734,9 @@
   "repackTargets": [
     {
       "file": "audio.rpf",
-      "estimate_gb": 12.0,
+      "estimate_gb": 26.0,
       "status": "automatis\u00e9 (tools/rebuild_audio_rpf.py + --audio-rpf)",
-      "action": "Retire radios (Core.RadioStation.*), musique (Core.Score*) et dispatch (Core.Dispatch.*) : 21 archives internes conserv\u00e9es sur 103 (dialogues, v\u00e9hicules, ambiances, SFX). Table des mati\u00e8res en clair, signature non conforme : chargement via runtime/mod loader."
+      "action": "Retire radios (Core.RadioStation.*), musique (Core.Score*), dispatch (Core.Dispatch.*) et dialogues des pi\u00e9tons (Core.Speech.Ped) : 20 archives internes conserv\u00e9es sur 103 (dialogues du joueur, v\u00e9hicules, ambiances, SFX) \u2014 audio.rpf 1,91 Go d\u00e9cimaux (14,16 Go de plus qu'avec --keep-ped-speech). Table des mati\u00e8res en clair, signature non conforme : chargement via runtime/mod loader."
     },
     {
       "file": "levels.rpf",
@@ -754,9 +754,9 @@
   "selection": {
     "preset": "iphone",
     "keptFiles": 9,
-    "keptBytes": 93318726176,
-    "keptGb": 86.91,
-    "keptGo": 93.32,
+    "keptBytes": 79159231008,
+    "keptGb": 73.72,
+    "keptGo": 79.16,
     "droppedFiles": 103,
     "droppedBytes": 146748427918,
     "droppedGb": 136.67,
@@ -769,14 +769,14 @@
     "ladderSteps": [],
     "repackedAudio": {
       "path": "audio.rpf",
-      "source": "D:\\gta6-ios\\modified\\audio.rpf",
-      "bytes": 16066034176,
-      "gb": 14.96,
-      "go": 16.07,
-      "keptEntries": 21,
-      "droppedEntries": 82,
+      "source": "D:\\gta6-ios\\modified\\audio_lite.rpf",
+      "bytes": 1906539008,
+      "gb": 1.78,
+      "go": 1.91,
+      "keptEntries": 20,
+      "droppedEntries": 1,
       "hashSetMatches": true,
-      "note": "Archive RPF reconstruite par tools/rebuild_audio_rpf.py : radios, musique et dispatch retir\u00e9s. Table des mati\u00e8res en clair et signature non conforme \u00e0 l'original (chargement via runtime / mod loader, pas l'ex\u00e9cutable Xbox d'origine)."
+      "note": "Archive RPF reconstruite par tools/rebuild_audio_rpf.py : radios, musique, dispatch et dialogues des pi\u00e9tons (Core.Speech.Ped) retir\u00e9s. Table des mati\u00e8res en clair et signature non conforme \u00e0 l'original (chargement via runtime / mod loader, pas l'ex\u00e9cutable Xbox d'origine)."
     },
     "kept": [
       {
@@ -813,7 +813,7 @@
       },
       {
         "path": "audio.rpf",
-        "bytes": 16066034176,
+        "bytes": 1906539008,
         "repacked": true
       }
     ],

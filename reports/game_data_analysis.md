@@ -1,22 +1,22 @@
 # Rapport d'analyse — données GTA VI
 
 - Racine : `D:\Games\Grand Theft Auto VI\game`
-- Généré : 2026-12-19T12:18:54+00:00
+- Généré : 2026-12-19T13:03:17+00:00
 - Total : **111 fichiers / 208.62 Go** (224,001,119,918 octets)
 
 ## Sélection
 
-- Preset : **iphone** — Cible iPhone < 100 Go décimaux : monde libre (niveaux, data, shaders, textures, scripts) + audio.rpf reconstruit sans radios, musique ni dispatch (dialogues, véhicules, ambiances et SFX conservés). Nécessite --audio-rpf (produit par tools/rebuild_audio_rpf.py). ~87 Go Windows / ~93 Go décimaux. Sans scénario ni cinématiques.
-- Conservé : 9 fichiers / **86.91 Go** (93.32 Go décimaux)
+- Preset : **iphone** — Cible iPhone < 100 Go décimaux : monde libre (niveaux, data, shaders, textures, scripts) + audio.rpf reconstruit sans radios, musique, dispatch ni dialogues des piétons (dialogues du joueur, véhicules, ambiances et SFX conservés). Nécessite --audio-rpf (produit par tools/rebuild_audio_rpf.py). ~73,7 Go Windows / ~79,2 Go décimaux. Sans scénario ni cinématiques.
+- Conservé : 9 fichiers / **73.72 Go** (79.16 Go décimaux)
 - Retiré : 103 fichiers / 136.67 Go
 - Cible < 100.0 Go décimaux : **OUI**
 
-- Audio reconstruit : `audio.rpf` **14.96 Go Windows** (16.07 Go décimaux) — 21 archives internes conservées, 82 retirées (radios, musique, dispatch).
-  Source : `D:\gta6-ios\modified\audio.rpf` — table des matières en clair, signature non conforme (runtime / mod loader requis).
+- Audio reconstruit : `audio.rpf` **1.78 Go Windows** (1.91 Go décimaux) — 20 archives internes conservées, 1 retirées (radios, musique, dispatch, dialogues des piétons).
+  Source : `D:\gta6-ios\modified\audio_lite.rpf` — table des matières en clair, signature non conforme (runtime / mod loader requis).
 
 ### Plancher (hors son)
 
-Sans toucher aux archives `.rpf`, le minimum jouable est **71.95 Go affichés par Windows** (77.25 Go décimaux) : `levels.rpf` + `data.rpf` + `shaders.rpf` + `textures.rpf` + `common.rpf` + `script.rpf`. Avec l'`audio.rpf` d'origine en plus, on remonte à **98,53 Go Windows / 105,80 Go décimaux**, au-dessus de la barre des 100 Go décimaux. Avec `audio.rpf` reconstruit (sans radios/musique/dispatch), le preset `iphone` tient sous 100 Go décimaux.
+Sans toucher aux archives `.rpf`, le minimum jouable est **71.95 Go affichés par Windows** (77.25 Go décimaux) : `levels.rpf` + `data.rpf` + `shaders.rpf` + `textures.rpf` + `common.rpf` + `script.rpf`. Avec l'`audio.rpf` d'origine en plus, on remonte à **98,53 Go Windows / 105,80 Go décimaux**, au-dessus de la barre des 100 Go décimaux. Avec `audio.rpf` reconstruit (sans radios/musique/dispatch/dialogues des piétons), le preset `iphone` tient sous 100 Go décimaux (~79 Go décimaux).
 
 ## Taille par dossier
 
@@ -160,6 +160,6 @@ Sans toucher aux archives `.rpf`, le minimum jouable est **71.95 Go affichés pa
 
 | Archive | Gain estimé | Statut | Action |
 |---|---:|---|---|
-| `audio.rpf` | ~12.0 Go | automatisé (tools/rebuild_audio_rpf.py + --audio-rpf) | Retire radios (Core.RadioStation.*), musique (Core.Score*) et dispatch (Core.Dispatch.*) : 21 archives internes conservées sur 103 (dialogues, véhicules, ambiances, SFX). Table des matières en clair, signature non conforme : chargement via runtime/mod loader. |
+| `audio.rpf` | ~26.0 Go | automatisé (tools/rebuild_audio_rpf.py + --audio-rpf) | Retire radios (Core.RadioStation.*), musique (Core.Score*), dispatch (Core.Dispatch.*) et dialogues des piétons (Core.Speech.Ped) : 20 archives internes conservées sur 103 (dialogues du joueur, véhicules, ambiances, SFX) — audio.rpf 1,91 Go décimaux (14,16 Go de plus qu'avec --keep-ped-speech). Table des matières en clair, signature non conforme : chargement via runtime/mod loader. |
 | `levels.rpf` | ~30.0 Go | non automatisé | Retirer les LOD haute résolution et recompresser les textures 4K en 1K/2K adaptées à un écran de téléphone. |
 | `movies.rpf` | ~6.0 Go | non automatisé | Ne garder que l'intro et les cinématiques de la première heure. |

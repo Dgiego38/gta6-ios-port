@@ -192,12 +192,14 @@ RULES_BY_PATTERN = {r.pattern: r for r in RULES}
 
 # Cibles de re-pack RPF (itération 2) : gains estimés, pas encore automatisés.
 REPACK_TARGETS = [
-    {"file": "audio.rpf", "estimate_gb": 12.0,
+    {"file": "audio.rpf", "estimate_gb": 26.0,
      "status": "automatisé (tools/rebuild_audio_rpf.py + --audio-rpf)",
-     "action": "Retire radios (Core.RadioStation.*), musique (Core.Score*) et "
-               "dispatch (Core.Dispatch.*) : 21 archives internes conservées "
-               "sur 103 (dialogues, véhicules, ambiances, SFX). Table des matières en "
-               "clair, signature non conforme : chargement via runtime/mod loader."},
+     "action": "Retire radios (Core.RadioStation.*), musique (Core.Score*), dispatch "
+               "(Core.Dispatch.*) et dialogues des piétons (Core.Speech.Ped) : 20 archives "
+               "internes conservées sur 103 (dialogues du joueur, véhicules, ambiances, SFX) "
+               "— audio.rpf 1,91 Go décimaux (14,16 Go de plus qu'avec --keep-ped-speech). "
+               "Table des matières en clair, signature non conforme : chargement via "
+               "runtime/mod loader."},
     {"file": "levels.rpf", "estimate_gb": 30.0,
      "status": "non automatisé",
      "action": "Retirer les LOD haute résolution et recompresser les textures 4K "
@@ -237,10 +239,10 @@ PRESETS: dict[str, dict] = {
         "tiers": [0, 1, 2, 3],
         "description": "Cible iPhone < 100 Go décimaux : monde libre (niveaux, data, "
                        "shaders, textures, scripts) + audio.rpf reconstruit sans "
-                       "radios, musique ni dispatch (dialogues, véhicules, ambiances "
-                       "et SFX conservés). Nécessite --audio-rpf (produit par "
-                       "tools/rebuild_audio_rpf.py). ~87 Go Windows / ~93 Go décimaux. "
-                       "Sans scénario ni cinématiques.",
+                       "radios, musique, dispatch ni dialogues des piétons (dialogues du "
+                       "joueur, véhicules, ambiances et SFX conservés). Nécessite "
+                       "--audio-rpf (produit par tools/rebuild_audio_rpf.py). "
+                       "~73,7 Go Windows / ~79,2 Go décimaux. Sans scénario ni cinématiques.",
     },
 }
 
@@ -567,7 +569,8 @@ def build_report(a: Analysis, sel: Selection | None,
                 "droppedEntries": (sel.repacked_source_report or {}).get("droppedEntries"),
                 "hashSetMatches": (sel.repacked_source_report or {}).get("hashSetMatches"),
                 "note": "Archive RPF reconstruite par tools/rebuild_audio_rpf.py : radios, "
-                        "musique et dispatch retirés. Table des matières en clair et "
+                        "musique, dispatch et dialogues des piétons (Core.Speech.Ped) "
+                        "retirés. Table des matières en clair et "
                         "signature non conforme à l'original (chargement via runtime / "
                         "mod loader, pas l'exécutable Xbox d'origine).",
             } if sel.repacked_audio else None),
@@ -609,7 +612,7 @@ def write_markdown(report: dict, sel: Selection | None, path: Path) -> None:
             add(f"- Audio reconstruit : `audio.rpf` **{ra['gb']} Go Windows** "
                 f"({ra['go']} Go décimaux) — {ra.get('keptEntries', '?')} archives "
                 f"internes conservées, {ra.get('droppedEntries', '?')} retirées "
-                f"(radios, musique, dispatch).")
+                f"(radios, musique, dispatch, dialogues des piétons).")
             add(f"  Source : `{ra['source']}` — table des matières en clair, "
                 "signature non conforme (runtime / mod loader requis).")
             add("")
@@ -621,8 +624,8 @@ def write_markdown(report: dict, sel: Selection | None, path: Path) -> None:
             f"`textures.rpf` + `common.rpf` + `script.rpf`. Avec l'`audio.rpf` "
             f"d'origine en plus, on remonte à **98,53 Go Windows / 105,80 Go "
             f"décimaux**, au-dessus de la barre des 100 Go décimaux. Avec "
-            f"`audio.rpf` reconstruit (sans radios/musique/dispatch), le preset "
-            f"`iphone` tient sous 100 Go décimaux.")
+            f"`audio.rpf` reconstruit (sans radios/musique/dispatch/dialogues des piétons), "
+            f"le preset `iphone` tient sous 100 Go décimaux (~79 Go décimaux).")
         if s["floorOverTarget"]:
             add("")
             add("> ⚠️ Le plancher dépasse la cible : **aucun preset ne peut "
@@ -704,13 +707,35 @@ def free_bytes(path: Path) -> int:
     return shutil.disk_usage(str(path)).free
 
 
+def load_hash_cache(path: str | None) -> dict[str, tuple[int, str]]:
+    """Lit les SHA-256 d'un manifeste précédent (chemin -> (taille, sha256)).
+    Permet de réutiliser les empreintes des fichiers inchangés lors d'un
+    repack par liens physiques, sans relire 70–90 Go sur le disque."""
+    if not path:
+        return {}
+    p = Path(path)
+    if not p.is_file():
+        raise SystemExit(f"[ERREUR] --hash-cache introuvable : {p}")
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        raise SystemExit(f"[ERREUR] --hash-cache illisible : {exc}")
+    cache: dict[str, tuple[int, str]] = {}
+    for f in data.get("files", []):
+        rel, size, digest = f.get("path"), f.get("size"), f.get("sha256")
+        if rel and isinstance(size, int) and digest:
+            cache[str(rel)] = (size, str(digest))
+    return cache
+
+
 def apply_selection(a: Analysis, sel: Selection, out: Path, *,
                     verify: bool = True, make_zip: bool = True,
                     zip_compression: str = "store",
                     keep_staging: bool = True,
                     resume: bool = True,
                     preset_desc: str = "",
-                    hardlink: bool = False) -> dict:
+                    hardlink: bool = False,
+                    hash_cache: dict[str, tuple[int, str]] | None = None) -> dict:
     root = Path(a.root)
     staged = out / "GameData"
     staged.mkdir(parents=True, exist_ok=True)
@@ -774,8 +799,13 @@ def apply_selection(a: Analysis, sel: Selection, out: Path, *,
         if not linked and (not dst.exists() or dst.stat().st_size != entry.size):
             shutil.copyfile(src, dst)
         if verify:
-            digest = sha256_file(dst)
-            src_digest = sha256_file(src) if entry.size < 2 * GB else None
+            cached = (hash_cache or {}).get(entry.rel)
+            if cached and cached[0] == entry.size:
+                digest = cached[1]
+            else:
+                digest = sha256_file(dst)
+            src_digest = None if (cached and cached[0] == entry.size) else (
+                sha256_file(src) if entry.size < 2 * GB else None)
             if src_digest and src_digest != digest:
                 raise SystemExit(f"[ERREUR] Copie corrompue : {entry.rel}")
             entry_meta["sha256"] = digest
@@ -824,7 +854,8 @@ def apply_selection(a: Analysis, sel: Selection, out: Path, *,
         manifest["notes"].append(
             "audio.rpf est une archive RPF reconstruite par "
             "tools/rebuild_audio_rpf.py : radios (Core.RadioStation.*), musique "
-            "(Core.Score*) et dispatch (Core.Dispatch.*) retirés ; dialogues, "
+            "(Core.Score*), dispatch (Core.Dispatch.*) et dialogues des piétons "
+            "(Core.Speech.Ped) retirés ; dialogues du joueur, "
             "véhicules, ambiances et SFX conservés. Table des matières en clair "
             "et signature non conforme à l'original : chargement via le runtime "
             "iOS / un mod loader, pas par l'exécutable Xbox d'origine.")
@@ -834,7 +865,8 @@ def apply_selection(a: Analysis, sel: Selection, out: Path, *,
             "bytes": sel.repacked_audio.size,
             "keptEntries": (sel.repacked_source_report or {}).get("keptEntries"),
             "droppedEntries": (sel.repacked_source_report or {}).get("droppedEntries"),
-            "removedPrefixes": ["Core.RadioStation.", "Core.Score", "Core.Dispatch."],
+            "removedPrefixes": ["Core.RadioStation.", "Core.Score", "Core.Dispatch.",
+                                "Core.Speech.Ped"],
         }]
         for m in manifest_files:
             if m["path"] == "audio.rpf":
@@ -842,6 +874,7 @@ def apply_selection(a: Analysis, sel: Selection, out: Path, *,
                 m["original"] = "audio.rpf (remplacé par la version allégée)"
     (staged / "manifest.json").write_text(
         json.dumps(manifest, indent=2), encoding="utf-8")
+    journal_path.unlink(missing_ok=True)
 
     result = {"staged": str(staged), "manifest": str(staged / "manifest.json"),
               "extractedBytes": manifest["extractedBytes"], "zip": None}
@@ -989,7 +1022,7 @@ def cmd_apply(args: argparse.Namespace) -> int:
         if not under and not args.allow_over_target:
             print("\n[STOP] La sélection dépasse la cible. Options :")
             print("  - preset `iphone` + --audio-rpf <audio.rpf reconstruit> "
-                  "(~93 Go décimaux, avec son réduit) ;")
+                  "(~79 Go décimaux, avec son réduit) ;")
             print("  - preset `silent` (< 100 Go décimaux, sans son) ;")
             print("  - --auto-trim pour retirer les règles une par une ;")
             print("  - --allow-over-target pour produire quand même.")
@@ -1013,7 +1046,8 @@ def cmd_apply(args: argparse.Namespace) -> int:
         keep_staging=args.keep_staging,
         resume=not args.no_resume,
         preset_desc=PRESETS[sel.preset]["description"],
-        hardlink=args.hardlink)
+        hardlink=args.hardlink,
+        hash_cache=load_hash_cache(args.hash_cache))
 
     print("\n[OK] Paquet prêt")
     print(f"  Données   : {result['staged']}")
@@ -1021,16 +1055,18 @@ def cmd_apply(args: argparse.Namespace) -> int:
     print(f"  Extrait   : {result['extractedBytes'] / GIB:.2f} Go Windows "
           f"({result['extractedBytes'] / GB:.2f} Go décimaux)")
     if sel.repacked_audio is not None:
-        print(f"  Audio     : {formatted_audio(sel)} (radios/musique/dispatch retirés)")
+        print(f"  Audio     : {formatted_audio(sel)} (radios/musique/dispatch/dialogues piétons retirés)")
     if result.get("zip"):
         print(f"  ZIP       : {result['zip']} "
               f"({result['zipBytes'] / GIB:.2f} Go Windows)")
-    print("\nÉtape suivante : copier le contenu de GameData dans l'iPhone")
-    print("  (pas de transfert Wi-Fi : import locale USB/AirDrop)")
-    print("  - macOS : Finder → iPhone → Fichiers → GTA6 Port → déposer GameData")
-    print("            (ou AirDrop / app Fichiers → Sur mon iPhone → GTA6 Port).")
-    print("  - Windows : Apple Devices → Fichiers → GTA6 Port → ajouter le dossier.")
-    print(f"  Dossier à déposer : {result['staged']}")
+    print("\nÉtape suivante : importer le ZIP du jeu dans l'app iPhone")
+    print("  1. Produire / récupérer le ZIP du paquet (GameData : manifest.json + .rpf).")
+    print("     Lancez apply avec --zip, ou zippez le dossier GameData (stocké) sur l'iPhone.")
+    print("  2. Ouvrez GTA6 Port : au premier lancement l'app demande le ZIP et ouvre")
+    print("     le sélecteur Fichiers ; choisissez le ZIP (chemin mémorisé par marque-page).")
+    print("  3. L'app décompresse directement dans Documents/GameData, vérifie les")
+    print("     fichiers puis recompile les shaders Metal pour la puce de l'iPhone.")
+    print(f"  Dossier produit : {result['staged']}")
     return 0
 
 
@@ -1092,6 +1128,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-keep-staging", dest="keep_staging", action="store_false")
     p.add_argument("--no-verify", action="store_true",
                    help="ne pas recalculer les SHA-256 (plus rapide, moins sûr)")
+    p.add_argument("--hash-cache", default=None, metavar="MANIFEST",
+                   help="manifest.json précédent : réutiliser ses SHA-256 pour les "
+                        "fichiers de même taille (accélère un repack --hardlink)")
     p.add_argument("--no-resume", action="store_true")
     return p
 

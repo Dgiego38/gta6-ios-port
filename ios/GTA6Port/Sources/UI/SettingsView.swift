@@ -59,17 +59,21 @@ struct SettingsView: View {
                      subtitle: "Presets par puce • tactile • manette • HUD — \(chip.chipLabel)",
                      accent: Palette.gold,
                      onClose: { dismiss() }) {
-            HStack(alignment: .top, spacing: 12) {
-                sidebar
-                Group {
-                    switch category {
-                    case .graphics:   graphicsPane
-                    case .touch:      touchPane
-                    case .controller: controllerPane
-                    case .feedback:   feedbackPane
+            GeometryReader { geo in
+                let sidebarWidth: CGFloat = geo.size.width < 660 ? 160 : 178
+                HStack(alignment: .top, spacing: 10) {
+                    sidebar
+                        .frame(width: sidebarWidth)
+                    Group {
+                        switch category {
+                        case .graphics:   graphicsPane
+                        case .touch:      touchPane
+                        case .controller: controllerPane
+                        case .feedback:   feedbackPane
+                        }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
     }
@@ -77,7 +81,7 @@ struct SettingsView: View {
     // MARK: - Barre latérale
 
     private var sidebar: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 5) {
             ForEach(Category.allCases) { item in
                 SidebarRow(title: item.title,
                            subtitle: item.subtitle,
@@ -89,42 +93,45 @@ struct SettingsView: View {
                 }
             }
             Spacer(minLength: 0)
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 Image(systemName: "cpu")
                     .font(.system(size: 9, weight: .bold))
                 Text("\(chip.chipName) • \(chip.gpuFamily) • \(String(format: "%.0f", chip.ramGB)) Go")
-                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                    .font(.system(size: 9, weight: .semibold, design: .rounded))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.6)
             }
             .foregroundStyle(Palette.textFaint)
         }
-        .frame(width: 196)
     }
 
     // MARK: - Graphismes
 
     private var graphicsPane: some View {
-        HStack(alignment: .top, spacing: 10) {
-            VStack(alignment: .leading, spacing: 8) {
-                presetSelector
-                presetDetail(settings.preset)
-            }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+        GeometryReader { geo in
+            let rightWidth = min(188, max(148, geo.size.width * 0.32))
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 7) {
+                    presetSelector
+                    presetDetail(settings.preset)
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
 
-            deviceSummary
-                .frame(width: 198)
+                deviceSummary
+                    .frame(width: rightWidth)
+            }
         }
     }
 
     private var presetSelector: some View {
-        let columns = [GridItem(.flexible(), spacing: 6),
-                       GridItem(.flexible(), spacing: 6),
-                       GridItem(.flexible(), spacing: 6)]
-        return LazyVGrid(columns: columns, spacing: 6) {
+        let columns = [GridItem(.flexible(), spacing: 5),
+                       GridItem(.flexible(), spacing: 5),
+                       GridItem(.flexible(), spacing: 5)]
+        return LazyVGrid(columns: columns, spacing: 5) {
             presetChip(id: SettingsStore.autoID,
                        title: "Auto (puce)",
-                       badge: "→ \(settings.automaticPreset.name) sur \(chip.chipName)",
+                       badge: "→ \(settings.automaticPreset.name)",
                        accent: Palette.neon,
                        selected: settings.isAutomaticPreset) {
                 settings.selectedPresetID = SettingsStore.autoID
@@ -145,8 +152,8 @@ struct SettingsView: View {
 
     private func badge(for preset: GraphicsPreset) -> String {
         let fps = preset.proMotionFPS ?? preset.targetFPS
-        let screen = DeviceCapabilities.shared.chip.maxRefreshRate >= 120 && fps > preset.targetFPS
-            ? "30/\(preset.targetFPS)/\(fps) FPS"
+        let screen = chip.maxRefreshRate >= 120 && fps > preset.targetFPS
+            ? "30/\(preset.targetFPS)/\(fps)"
             : "\(preset.targetFPS) FPS"
         return "\(Int(preset.resolutionScale * 100)) % • \(screen)"
     }
@@ -154,31 +161,32 @@ struct SettingsView: View {
     private func presetChip(id: String, title: String, badge: String, accent: Color,
                             selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.system(size: 9.5, weight: .bold))
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title)
-                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(0.65)
                     Text(badge)
                         .font(.system(size: 8.5, weight: .semibold, design: .rounded))
-                        .opacity(0.72)
+                        .opacity(0.75)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(0.6)
                 }
                 Spacer(minLength: 0)
             }
             .foregroundStyle(selected ? Color.black.opacity(0.92) : Palette.text)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 5)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .fill(selected ? accent : Palette.surface.opacity(0.85))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .stroke(selected ? Color.white.opacity(0.55) : Palette.stroke, lineWidth: 1)
             )
         }
@@ -189,50 +197,51 @@ struct SettingsView: View {
     private func presetDetail(_ preset: GraphicsPreset) -> some View {
         let recommended = settings.automaticPreset
         let recommendedForChip = settings.recommendedPresetID(forTier: chip.tier)
-        return Card(padding: 10) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
+        let footer: String = preset.id == recommendedForChip
+            ? "Conseillé pour \(chip.chipName) • \(preset.recommendedDevice)"
+            : "Auto utiliserait « \(recommended.name) » • \(preset.recommendedDevice)"
+        return Card(padding: 9) {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 5) {
                     Text(preset.name)
-                        .font(.system(size: 15, weight: .black, design: .rounded))
+                        .font(.system(size: 14.5, weight: .black, design: .rounded))
                         .foregroundStyle(Palette.text)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                        .layoutPriority(1)
                     StatusPill(text: settings.isAutomaticPreset ? "AUTO" : "MANUEL",
                                color: settings.isAutomaticPreset ? Palette.neon : Palette.textDim)
+                        .fixedSize()
                     if preset.id == recommendedForChip {
-                        StatusPill(text: "CONSEILLÉ POUR \(chip.chipName.uppercased())",
-                                   color: Palette.ok, icon: "checkmark.seal.fill")
+                        StatusPill(text: "CONSEILLÉ", color: Palette.ok, icon: "checkmark.seal.fill")
+                            .fixedSize()
                     }
                     Spacer(minLength: 0)
-                    Text(preset.recommendedDevice)
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundStyle(Palette.textFaint)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
                 }
 
                 Text(preset.summary)
-                    .font(.system(size: 10.5))
+                    .font(.system(size: 10))
                     .foregroundStyle(Palette.textDim)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
 
-                let cols = [GridItem(.flexible(), spacing: 5), GridItem(.flexible(), spacing: 5),
-                            GridItem(.flexible(), spacing: 5), GridItem(.flexible(), spacing: 5)]
-                LazyVGrid(columns: cols, spacing: 5) {
-                    InfoTile(title: "Résolution", value: "\(Int(preset.resolutionScale * 100)) %")
+                let cols = [GridItem(.flexible(), spacing: 4), GridItem(.flexible(), spacing: 4),
+                            GridItem(.flexible(), spacing: 4), GridItem(.flexible(), spacing: 4)]
+                LazyVGrid(columns: cols, spacing: 4) {
+                    InfoTile(title: "Résol.", value: "\(Int(preset.resolutionScale * 100)) %")
                     InfoTile(title: "Cible", value: "\(preset.targetFPS) FPS", tint: Palette.cyan)
                     InfoTile(title: "Textures", value: preset.textureQuality)
                     InfoTile(title: "Ombres", value: preset.shadowQuality)
-                    InfoTile(title: "Affichage", value: "\(preset.drawDistanceMeters) m")
+                    InfoTile(title: "Portée", value: "\(preset.drawDistanceMeters) m")
                     InfoTile(title: "MSAA", value: preset.msaa == 0 ? "off" : "\(preset.msaa)×")
                     InfoTile(title: "PNJ", value: "\(Int(preset.pedDensity * 100)) %")
                     InfoTile(title: "Trafic", value: "\(Int(preset.trafficDensity * 100)) %")
                 }
-                if preset.id != recommended.id {
-                    Text("Auto utiliserait « \(recommended.name) » pour \(chip.chipName).")
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundStyle(Palette.gold.opacity(0.9))
-                        .lineLimit(1)
-                }
+                Text(footer)
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Palette.gold.opacity(0.95))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
             }
         }
     }
@@ -246,28 +255,28 @@ struct SettingsView: View {
         case .serious: thermalColor = Palette.warn
         case .critical: thermalColor = Palette.bad
         }
-        return Card(padding: 10) {
-            VStack(alignment: .leading, spacing: 5) {
+        return Card(padding: 9) {
+            VStack(alignment: .leading, spacing: 4) {
                 SectionTitle(text: "Puce & mémoire")
                 InfoTile(title: "Modèle", value: chip.modelName)
-                HStack(spacing: 5) {
+                HStack(spacing: 4) {
                     InfoTile(title: "Puce", value: chip.chipName, tint: Palette.gold)
                     InfoTile(title: "GPU Metal", value: chip.gpuFamily)
                 }
-                HStack(spacing: 5) {
+                HStack(spacing: 4) {
                     InfoTile(title: "RAM", value: String(format: "%.0f Go", chip.ramGB))
                     InfoTile(title: "Écran", value: chip.proMotion ? "120 Hz" : "60 Hz", tint: Palette.cyan)
                 }
-                HStack(spacing: 5) {
+                HStack(spacing: 4) {
                     InfoTile(title: "Thermie", value: thermal.rawValue, tint: thermalColor)
-                    InfoTile(title: "Mémoire libre", value: Format.memoryMB(DeviceCapabilities.shared.availableMemoryMB))
+                    InfoTile(title: "Libre", value: Format.memoryMB(DeviceCapabilities.shared.availableMemoryMB))
                 }
-                HStack(spacing: 5) {
+                HStack(spacing: 4) {
                     InfoTile(title: "Metal 3", value: chip.supportsMetal3 ? "oui" : "non")
                     InfoTile(title: "Budget", value: Format.memoryMB(chip.recommendedWorkingSetMB))
                 }
                 Text("Baisse auto : thermie sérieuse → 30 FPS, MSAA off, rendu ×0,8.")
-                    .font(.system(size: 9))
+                    .font(.system(size: 8.5))
                     .foregroundStyle(Palette.textFaint)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)

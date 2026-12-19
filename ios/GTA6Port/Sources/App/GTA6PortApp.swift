@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 @main
 struct GTA6PortApp: App {
@@ -18,6 +19,7 @@ struct GTA6PortApp: App {
                 .onAppear {
                     app.bootstrap()
                     LandscapeEnforcer.apply()
+                    app.autoPromptZipIfNeeded()
                 }
         }
     }
@@ -42,6 +44,14 @@ struct RootView: View {
         }
         .animation(.easeInOut(duration: 0.22), value: app.route)
         .statusBarHidden(true)
+        .fileImporter(isPresented: $app.showZipImporter,
+                      allowedContentTypes: [.zip],
+                      allowsMultipleSelection: false) { result in
+            switch result {
+            case .success(let urls): app.handlePickedZip(urls)
+            case .failure: break
+            }
+        }
         .onAppear {
             LandscapeEnforcer.requestLandscape()
         }
