@@ -1,0 +1,1318 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-19T10:58:50+00:00",
+  "root": "C:\\Games\\Grand Theft Auto VI\\game",
+  "totals": {
+    "files": 111,
+    "bytes": 224001119918,
+    "gb": 208.62,
+    "go": 224.0
+  },
+  "byDirectory": [
+    {
+      "dir": "levels.rpf",
+      "bytes": 76155065056,
+      "gb": 70.92
+    },
+    {
+      "dir": "data/ttdb",
+      "bytes": 61010246912,
+      "gb": 56.82
+    },
+    {
+      "dir": "audio.rpf",
+      "bytes": 28543454672,
+      "gb": 26.58
+    },
+    {
+      "dir": "pack/story000",
+      "bytes": 21023601584,
+      "gb": 19.58
+    },
+    {
+      "dir": "movies.rpf",
+      "bytes": 8832481776,
+      "gb": 8.23
+    },
+    {
+      "dir": "pack/core_bvh4",
+      "bytes": 8297921520,
+      "gb": 7.73
+    },
+    {
+      "dir": "navmeshes.rpf",
+      "bytes": 6707512496,
+      "gb": 6.25
+    },
+    {
+      "dir": "packs.rpf",
+      "bytes": 4798213264,
+      "gb": 4.47
+    },
+    {
+      "dir": "anim.rpf",
+      "bytes": 4407626384,
+      "gb": 4.1
+    },
+    {
+      "dir": "pack/core_restofworld",
+      "bytes": 1384518000,
+      "gb": 1.29
+    },
+    {
+      "dir": "pack/shared_minigame000",
+      "bytes": 1005530896,
+      "gb": 0.94
+    },
+    {
+      "dir": "data.rpf",
+      "bytes": 481544304,
+      "gb": 0.45
+    },
+    {
+      "dir": "shaders.rpf",
+      "bytes": 411695600,
+      "gb": 0.38
+    },
+    {
+      "dir": "gameos.xvd",
+      "bytes": 348069888,
+      "gb": 0.32
+    },
+    {
+      "dir": "pack/story000_restofworld",
+      "bytes": 198354992,
+      "gb": 0.18
+    },
+    {
+      "dir": "textures.rpf",
+      "bytes": 192585024,
+      "gb": 0.18
+    },
+    {
+      "dir": "game_scarlett_master.exe",
+      "bytes": 120181760,
+      "gb": 0.11
+    },
+    {
+      "dir": "pack/shared_minigame000_bvh4",
+      "bytes": 61987040,
+      "gb": 0.06
+    },
+    {
+      "dir": "common.rpf",
+      "bytes": 6642192,
+      "gb": 0.01
+    },
+    {
+      "dir": "script.rpf",
+      "bytes": 4358960,
+      "gb": 0.0
+    },
+    {
+      "dir": "xbs_splash.png",
+      "bytes": 2507194,
+      "gb": 0.0
+    },
+    {
+      "dir": "libHttpClient.GDK.dll",
+      "bytes": 975856,
+      "gb": 0.0
+    },
+    {
+      "dir": "XboxBvhBuilder.dll",
+      "bytes": 884224,
+      "gb": 0.0
+    },
+    {
+      "dir": "pack/core_restofworld001",
+      "bytes": 830640,
+      "gb": 0.0
+    },
+    {
+      "dir": "Catalog000.bin",
+      "bytes": 815104,
+      "gb": 0.0
+    },
+    {
+      "dir": "amd_fidelityfx_upscaler_xbox.dll",
+      "bytes": 786432,
+      "gb": 0.0
+    },
+    {
+      "dir": "msvcp140.dll",
+      "bytes": 565232,
+      "gb": 0.0
+    },
+    {
+      "dir": "xbs_logo_480.png",
+      "bytes": 404663,
+      "gb": 0.0
+    },
+    {
+      "dir": "vccorlib140.dll",
+      "bytes": 336888,
+      "gb": 0.0
+    },
+    {
+      "dir": "concrt140.dll",
+      "bytes": 298992,
+      "gb": 0.0
+    },
+    {
+      "dir": "Bink2Scarlett.dll",
+      "bytes": 255488,
+      "gb": 0.0
+    },
+    {
+      "dir": "XCurl.dll",
+      "bytes": 199152,
+      "gb": 0.0
+    },
+    {
+      "dir": "msvcp140_2.dll",
+      "bytes": 187888,
+      "gb": 0.0
+    },
+    {
+      "dir": "vcruntime140.dll",
+      "bytes": 97776,
+      "gb": 0.0
+    },
+    {
+      "dir": "vcomp140.dll",
+      "bytes": 72176,
+      "gb": 0.0
+    },
+    {
+      "dir": "msvcp140_atomic_wait.dll",
+      "bytes": 57312,
+      "gb": 0.0
+    },
+    {
+      "dir": "xbs_logo_150.png",
+      "bytes": 54536,
+      "gb": 0.0
+    },
+    {
+      "dir": "vcruntime140_1.dll",
+      "bytes": 37848,
+      "gb": 0.0
+    },
+    {
+      "dir": "xbs_logo_store.png",
+      "bytes": 29356,
+      "gb": 0.0
+    },
+    {
+      "dir": "msvcp140_1.dll",
+      "bytes": 26104,
+      "gb": 0.0
+    },
+    {
+      "dir": "msvcp140_codecvt_ids.dll",
+      "bytes": 22008,
+      "gb": 0.0
+    },
+    {
+      "dir": "layout_3202719e-b4b4-421c-9f8f-70d1c4a7d60b_xs.xml",
+      "bytes": 13698,
+      "gb": 0.0
+    },
+    {
+      "dir": "pack/core_licenses",
+      "bytes": 13536,
+      "gb": 0.0
+    },
+    {
+      "dir": "amd_fidelityfx_loader_xbox.dll",
+      "bytes": 13312,
+      "gb": 0.0
+    },
+    {
+      "dir": "appdata0.rpf",
+      "bytes": 8880,
+      "gb": 0.0
+    },
+    {
+      "dir": "microsoft_gameconfig.bin",
+      "bytes": 8192,
+      "gb": 0.0
+    },
+    {
+      "dir": "xbs_logo_44.png",
+      "bytes": 7102,
+      "gb": 0.0
+    },
+    {
+      "dir": "pack/story000_bvh4",
+      "bytes": 5632,
+      "gb": 0.0
+    },
+    {
+      "dir": "README.txt",
+      "bytes": 3807,
+      "gb": 0.0
+    },
+    {
+      "dir": "appxmanifest.xml",
+      "bytes": 3394,
+      "gb": 0.0
+    },
+    {
+      "dir": "MicrosoftGame.Config",
+      "bytes": 2542,
+      "gb": 0.0
+    },
+    {
+      "dir": "bindings.ini",
+      "bytes": 1481,
+      "gb": 0.0
+    },
+    {
+      "dir": "resources.pri",
+      "bytes": 1152,
+      "gb": 0.0
+    },
+    {
+      "dir": "Update.alignmentchunk",
+      "bytes": 1,
+      "gb": 0.0
+    }
+  ],
+  "byExtension": [
+    {
+      "ext": ".rpf",
+      "files": 22,
+      "bytes": 161307137472,
+      "gb": 150.23
+    },
+    {
+      "ext": ".ttpf",
+      "files": 57,
+      "bytes": 62217061888,
+      "gb": 57.94
+    },
+    {
+      "ext": ".xvd",
+      "files": 1,
+      "bytes": 348069888,
+      "gb": 0.32
+    },
+    {
+      "ext": ".exe",
+      "files": 1,
+      "bytes": 120181760,
+      "gb": 0.11
+    },
+    {
+      "ext": ".dll",
+      "files": 16,
+      "bytes": 4816688,
+      "gb": 0.0
+    },
+    {
+      "ext": ".png",
+      "files": 5,
+      "bytes": 3002851,
+      "gb": 0.0
+    },
+    {
+      "ext": ".bin",
+      "files": 2,
+      "bytes": 823296,
+      "gb": 0.0
+    },
+    {
+      "ext": ".xml",
+      "files": 2,
+      "bytes": 17092,
+      "gb": 0.0
+    },
+    {
+      "ext": ".txt",
+      "files": 1,
+      "bytes": 3807,
+      "gb": 0.0
+    },
+    {
+      "ext": ".config",
+      "files": 1,
+      "bytes": 2542,
+      "gb": 0.0
+    },
+    {
+      "ext": ".ini",
+      "files": 1,
+      "bytes": 1481,
+      "gb": 0.0
+    },
+    {
+      "ext": ".pri",
+      "files": 1,
+      "bytes": 1152,
+      "gb": 0.0
+    },
+    {
+      "ext": ".alignmentchunk",
+      "files": 1,
+      "bytes": 1,
+      "gb": 0.0
+    }
+  ],
+  "byRule": [
+    {
+      "pattern": "(conserv\u00e9)",
+      "tier": null,
+      "label": "Donn\u00e9es de jeu",
+      "files": 8,
+      "bytes": 77252692000,
+      "gb": 71.95
+    },
+    {
+      "pattern": "data/ttdb/**",
+      "tier": 0,
+      "label": "Base de textures de packaging Xbox (ttdb)",
+      "files": 46,
+      "bytes": 61010246912,
+      "gb": 56.82
+    },
+    {
+      "pattern": "audio.rpf",
+      "tier": 3,
+      "label": "Audio (~28,5 Go) \u2014 extraction par langue requise",
+      "files": 1,
+      "bytes": 28543454672,
+      "gb": 26.58
+    },
+    {
+      "pattern": "pack/story000/**",
+      "tier": 2,
+      "label": "Packs de sc\u00e9nario (story000, ~19,6 Go)",
+      "files": 2,
+      "bytes": 20100532400,
+      "gb": 18.72
+    },
+    {
+      "pattern": "movies.rpf",
+      "tier": 1,
+      "label": "Cin\u00e9matiques (movies.rpf, ~8,8 Go)",
+      "files": 1,
+      "bytes": 8832481776,
+      "gb": 8.23
+    },
+    {
+      "pattern": "pack/**/*_bvh4/**",
+      "tier": 0,
+      "label": "Caches BVH4 (acc\u00e9l\u00e9ration g\u00e9om\u00e9trie)",
+      "files": 3,
+      "bytes": 8359914192,
+      "gb": 7.79
+    },
+    {
+      "pattern": "navmeshes.rpf",
+      "tier": 2,
+      "label": "Navmeshes (~6,7 Go)",
+      "files": 1,
+      "bytes": 6707512496,
+      "gb": 6.25
+    },
+    {
+      "pattern": "packs.rpf",
+      "tier": 2,
+      "label": "Packs divers (packs.rpf, ~4,8 Go)",
+      "files": 1,
+      "bytes": 4798213264,
+      "gb": 4.47
+    },
+    {
+      "pattern": "anim.rpf",
+      "tier": 2,
+      "label": "Animations (~4,4 Go)",
+      "files": 1,
+      "bytes": 4407626384,
+      "gb": 4.1
+    },
+    {
+      "pattern": "pack/core_restofworld/**",
+      "tier": 1,
+      "label": "Packs \u00ab rest of world \u00bb (d\u00e9cor secondaire)",
+      "files": 1,
+      "bytes": 1295760752,
+      "gb": 1.21
+    },
+    {
+      "pattern": "**/*.ttpf",
+      "tier": 0,
+      "label": "Tuiles de texture pr\u00e9-calcul\u00e9es (.ttpf)",
+      "files": 11,
+      "bytes": 1206814976,
+      "gb": 1.12
+    },
+    {
+      "pattern": "pack/shared_minigame000/**",
+      "tier": 1,
+      "label": "Mini-jeux partag\u00e9s",
+      "files": 1,
+      "bytes": 810581008,
+      "gb": 0.75
+    },
+    {
+      "pattern": "*.xvd",
+      "tier": 0,
+      "label": "Image virtuelle Xbox (gameos.xvd)",
+      "files": 1,
+      "bytes": 348069888,
+      "gb": 0.32
+    },
+    {
+      "pattern": "pack/story000_restofworld/**",
+      "tier": 1,
+      "label": "Story \u2014 d\u00e9cor secondaire",
+      "files": 1,
+      "bytes": 198354992,
+      "gb": 0.18
+    },
+    {
+      "pattern": "*.exe",
+      "tier": 0,
+      "label": "Binaire Xbox (game_scarlett_master.exe)",
+      "files": 1,
+      "bytes": 120181760,
+      "gb": 0.11
+    },
+    {
+      "pattern": "*.dll",
+      "tier": 0,
+      "label": "Biblioth\u00e8ques Windows",
+      "files": 16,
+      "bytes": 4816688,
+      "gb": 0.0
+    },
+    {
+      "pattern": "*.png",
+      "tier": 0,
+      "label": "Logos/splash Xbox",
+      "files": 5,
+      "bytes": 3002851,
+      "gb": 0.0
+    },
+    {
+      "pattern": "Catalog000.bin",
+      "tier": 0,
+      "label": "Catalogue de package Xbox",
+      "files": 1,
+      "bytes": 815104,
+      "gb": 0.0
+    },
+    {
+      "pattern": "layout_*.xml",
+      "tier": 0,
+      "label": "Layout de package Xbox",
+      "files": 1,
+      "bytes": 13698,
+      "gb": 0.0
+    },
+    {
+      "pattern": "pack/core_licenses/**",
+      "tier": 0,
+      "label": "Textes de licences",
+      "files": 1,
+      "bytes": 13536,
+      "gb": 0.0
+    },
+    {
+      "pattern": "microsoft_gameconfig.bin",
+      "tier": 0,
+      "label": "Config binaire Xbox",
+      "files": 1,
+      "bytes": 8192,
+      "gb": 0.0
+    },
+    {
+      "pattern": "README.txt",
+      "tier": 0,
+      "label": "Lisez-moi Xbox",
+      "files": 1,
+      "bytes": 3807,
+      "gb": 0.0
+    },
+    {
+      "pattern": "appxmanifest.xml",
+      "tier": 0,
+      "label": "Manifeste AppX",
+      "files": 1,
+      "bytes": 3394,
+      "gb": 0.0
+    },
+    {
+      "pattern": "*.Config",
+      "tier": 0,
+      "label": "Manifeste de package Xbox",
+      "files": 1,
+      "bytes": 2542,
+      "gb": 0.0
+    },
+    {
+      "pattern": "bindings.ini",
+      "tier": 0,
+      "label": "Bindings Xbox",
+      "files": 1,
+      "bytes": 1481,
+      "gb": 0.0
+    },
+    {
+      "pattern": "*.pri",
+      "tier": 0,
+      "label": "Ressources de package Windows (resources.pri)",
+      "files": 1,
+      "bytes": 1152,
+      "gb": 0.0
+    },
+    {
+      "pattern": "Update.alignmentchunk",
+      "tier": 0,
+      "label": "Marqueur de mise \u00e0 jour",
+      "files": 1,
+      "bytes": 1,
+      "gb": 0.0
+    }
+  ],
+  "topFiles": [
+    {
+      "path": "levels.rpf",
+      "gb": 70.92,
+      "rule": null,
+      "tier": null
+    },
+    {
+      "path": "audio.rpf",
+      "gb": 26.58,
+      "rule": "audio.rpf",
+      "tier": 3
+    },
+    {
+      "path": "pack/story000/story000.rpf",
+      "gb": 18.65,
+      "rule": "pack/story000/**",
+      "tier": 2
+    },
+    {
+      "path": "movies.rpf",
+      "gb": 8.23,
+      "rule": "movies.rpf",
+      "tier": 1
+    },
+    {
+      "path": "pack/core_bvh4/core_bvh4.rpf",
+      "gb": 7.73,
+      "rule": "pack/**/*_bvh4/**",
+      "tier": 0
+    },
+    {
+      "path": "navmeshes.rpf",
+      "gb": 6.25,
+      "rule": "navmeshes.rpf",
+      "tier": 2
+    },
+    {
+      "path": "packs.rpf",
+      "gb": 4.47,
+      "rule": "packs.rpf",
+      "tier": 2
+    },
+    {
+      "path": "anim.rpf",
+      "gb": 4.1,
+      "rule": "anim.rpf",
+      "tier": 2
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_7_7.ttpf",
+      "gb": 2.63,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_2_7.ttpf",
+      "gb": 2.59,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_0_7.ttpf",
+      "gb": 2.58,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_4_7.ttpf",
+      "gb": 2.55,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_1_7.ttpf",
+      "gb": 2.55,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_3_7.ttpf",
+      "gb": 2.53,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_6_7.ttpf",
+      "gb": 2.5,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_5_7.ttpf",
+      "gb": 2.49,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_image_based_0_1.ttpf",
+      "gb": 1.81,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_image_based_1_1.ttpf",
+      "gb": 1.76,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    },
+    {
+      "path": "data/ttdb/maps/ttdb_maps_5_7.ttpf",
+      "gb": 1.71,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    },
+    {
+      "path": "data/ttdb/maps/ttdb_maps_2_7.ttpf",
+      "gb": 1.69,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    },
+    {
+      "path": "data/ttdb/maps/ttdb_maps_4_7.ttpf",
+      "gb": 1.67,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    },
+    {
+      "path": "data/ttdb/maps/ttdb_maps_3_7.ttpf",
+      "gb": 1.66,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    },
+    {
+      "path": "data/ttdb/maps/ttdb_maps_0_7.ttpf",
+      "gb": 1.64,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    },
+    {
+      "path": "data/ttdb/maps/ttdb_maps_7_7.ttpf",
+      "gb": 1.64,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    },
+    {
+      "path": "data/ttdb/maps/ttdb_maps_1_7.ttpf",
+      "gb": 1.63,
+      "rule": "data/ttdb/**",
+      "tier": 0
+    }
+  ],
+  "duplicates": [],
+  "repackTargets": [
+    {
+      "file": "audio.rpf",
+      "estimate_gb": 20.0,
+      "action": "Ne conserver que la piste de langue EN (US) + musique, retirer les autres langues et les doublages inutilis\u00e9s."
+    },
+    {
+      "file": "levels.rpf",
+      "estimate_gb": 30.0,
+      "action": "Retirer les LOD haute r\u00e9solution et recompresser les textures 4K en 1K/2K adapt\u00e9es \u00e0 un \u00e9cran de t\u00e9l\u00e9phone."
+    },
+    {
+      "file": "movies.rpf",
+      "estimate_gb": 6.0,
+      "action": "Ne garder que l'intro et les cin\u00e9matiques de la premi\u00e8re heure."
+    }
+  ],
+  "selection": {
+    "preset": "under100",
+    "keptFiles": 9,
+    "keptBytes": 105796146672,
+    "keptGb": 98.53,
+    "keptGo": 105.8,
+    "droppedFiles": 102,
+    "droppedBytes": 118204973246,
+    "droppedGb": 110.09,
+    "targetGo": 100.0,
+    "underTarget": false,
+    "floorBytes": 77252692000,
+    "floorGb": 71.95,
+    "floorGo": 77.25,
+    "floorOverTarget": false,
+    "ladderSteps": [],
+    "kept": [
+      {
+        "path": "levels.rpf",
+        "bytes": 76155065056
+      },
+      {
+        "path": "audio.rpf",
+        "bytes": 28543454672
+      },
+      {
+        "path": "data.rpf",
+        "bytes": 481544304
+      },
+      {
+        "path": "shaders.rpf",
+        "bytes": 411695600
+      },
+      {
+        "path": "textures.rpf",
+        "bytes": 192585024
+      },
+      {
+        "path": "common.rpf",
+        "bytes": 6642192
+      },
+      {
+        "path": "script.rpf",
+        "bytes": 4358960
+      },
+      {
+        "path": "pack/core_restofworld001/core_restofworld001.rpf",
+        "bytes": 791984
+      },
+      {
+        "path": "appdata0.rpf",
+        "bytes": 8880
+      }
+    ],
+    "dropped": [
+      {
+        "path": "pack/story000/story000.rpf",
+        "bytes": 20022508672,
+        "rule": "pack/story000/**"
+      },
+      {
+        "path": "movies.rpf",
+        "bytes": 8832481776,
+        "rule": "movies.rpf"
+      },
+      {
+        "path": "pack/core_bvh4/core_bvh4.rpf",
+        "bytes": 8297921520,
+        "rule": "pack/**/*_bvh4/**"
+      },
+      {
+        "path": "navmeshes.rpf",
+        "bytes": 6707512496,
+        "rule": "navmeshes.rpf"
+      },
+      {
+        "path": "packs.rpf",
+        "bytes": 4798213264,
+        "rule": "packs.rpf"
+      },
+      {
+        "path": "anim.rpf",
+        "bytes": 4407626384,
+        "rule": "anim.rpf"
+      },
+      {
+        "path": "data/ttdb/terrain/ttdb_terrain_7_7.ttpf",
+        "bytes": 2828296704,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/terrain/ttdb_terrain_2_7.ttpf",
+        "bytes": 2780145920,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/terrain/ttdb_terrain_0_7.ttpf",
+        "bytes": 2775084288,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/terrain/ttdb_terrain_4_7.ttpf",
+        "bytes": 2741339648,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/terrain/ttdb_terrain_1_7.ttpf",
+        "bytes": 2739444480,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/terrain/ttdb_terrain_3_7.ttpf",
+        "bytes": 2718679808,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/terrain/ttdb_terrain_6_7.ttpf",
+        "bytes": 2688808960,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/terrain/ttdb_terrain_5_7.ttpf",
+        "bytes": 2674379008,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/terrain/ttdb_terrain_image_based_0_1.ttpf",
+        "bytes": 1946070528,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/terrain/ttdb_terrain_image_based_1_1.ttpf",
+        "bytes": 1890978048,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/maps/ttdb_maps_5_7.ttpf",
+        "bytes": 1840029440,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/maps/ttdb_maps_2_7.ttpf",
+        "bytes": 1818806528,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/maps/ttdb_maps_4_7.ttpf",
+        "bytes": 1791670784,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/maps/ttdb_maps_3_7.ttpf",
+        "bytes": 1787349760,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/maps/ttdb_maps_0_7.ttpf",
+        "bytes": 1765679616,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/maps/ttdb_maps_7_7.ttpf",
+        "bytes": 1755748608,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/maps/ttdb_maps_1_7.ttpf",
+        "bytes": 1746187776,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/maps/ttdb_maps_6_7.ttpf",
+        "bytes": 1745923072,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/weapons/ttdb_weapons.ttpf",
+        "bytes": 1421518080,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/props/ttdb_props_3_3.ttpf",
+        "bytes": 1328911616,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/props/ttdb_props_0_3.ttpf",
+        "bytes": 1304458240,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "pack/core_restofworld/core_restofworld.rpf",
+        "bytes": 1295760752,
+        "rule": "pack/core_restofworld/**"
+      },
+      {
+        "path": "data/ttdb/props/ttdb_props_1_3.ttpf",
+        "bytes": 1256908800,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/props/ttdb_props_2_3.ttpf",
+        "bytes": 1239990784,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/props/octa_imposters.ttpf",
+        "bytes": 983620352,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/peds/ttdb_peds_1_3.ttpf",
+        "bytes": 965556736,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/peds/ttdb_peds_3_3.ttpf",
+        "bytes": 957291520,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/peds/ttdb_peds_0_3.ttpf",
+        "bytes": 953116416,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/peds/ttdb_peds_2_3.ttpf",
+        "bytes": 937699072,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/interiors/ttdb_interiors_3_3.ttpf",
+        "bytes": 900875008,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/interiors/ttdb_interiors_1_3.ttpf",
+        "bytes": 898113536,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/vehicles/ttdb_vehicles_loose_1_1.ttpf",
+        "bytes": 890206208,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/interiors/ttdb_interiors_0_3.ttpf",
+        "bytes": 883202048,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/interiors/ttdb_interiors_2_3.ttpf",
+        "bytes": 881431552,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/ui/ttdb_ui.ttpf",
+        "bytes": 845115648,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/vehicles/ttdb_vehicles_loose_0_1.ttpf",
+        "bytes": 838474496,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "pack/shared_minigame000/shared_minigame000.rpf",
+        "bytes": 810581008,
+        "rule": "pack/shared_minigame000/**"
+      },
+      {
+        "path": "data/ttdb/weapons/weapon_liveries.ttpf",
+        "bytes": 739758848,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "pack/story000/data/ttdb/maps/ttdb_maps.ttpf",
+        "bytes": 697378560,
+        "rule": "**/*.ttpf"
+      },
+      {
+        "path": "data/ttdb/peds/decorations_1_3.ttpf",
+        "bytes": 510001152,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/peds/decorations_3_3.ttpf",
+        "bytes": 497391360,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/peds/decorations_0_3.ttpf",
+        "bytes": 494316032,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/peds/decorations_2_3.ttpf",
+        "bytes": 491507456,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "gameos.xvd",
+        "bytes": 348069888,
+        "rule": "*.xvd"
+      },
+      {
+        "path": "data/ttdb/vfx/ttdb_vfx.ttpf",
+        "bytes": 238897664,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "pack/story000/data/ttdb/terrain/ttdb_terrain_image_based.ttpf",
+        "bytes": 222333440,
+        "rule": "**/*.ttpf"
+      },
+      {
+        "path": "pack/story000_restofworld/story000_restofworld.rpf",
+        "bytes": 198354992,
+        "rule": "pack/story000_restofworld/**"
+      },
+      {
+        "path": "data/ttdb/vehicles/ttdb_vehicles.ttpf",
+        "bytes": 195418624,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "pack/shared_minigame000/data/ttdb/maps/ttdb_maps.ttpf",
+        "bytes": 193522176,
+        "rule": "**/*.ttpf"
+      },
+      {
+        "path": "data/ttdb/lighting/lighting.ttpf",
+        "bytes": 151531776,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "data/ttdb/peds/peds_loose.ttpf",
+        "bytes": 135676160,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "game_scarlett_master.exe",
+        "bytes": 120181760,
+        "rule": "*.exe"
+      },
+      {
+        "path": "pack/story000/story000_script.rpf",
+        "bytes": 78023728,
+        "rule": "pack/story000/**"
+      },
+      {
+        "path": "pack/shared_minigame000_bvh4/shared_minigame000_bvh4.rpf",
+        "bytes": 61987040,
+        "rule": "pack/**/*_bvh4/**"
+      },
+      {
+        "path": "pack/core_restofworld/data/ttdb/props/ttdb_props.ttpf",
+        "bytes": 35286784,
+        "rule": "**/*.ttpf"
+      },
+      {
+        "path": "data/ttdb/graphics/ttdb_graphics.ttpf",
+        "bytes": 34411776,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "pack/core_restofworld/data/ttdb/peds/ttdb_peds.ttpf",
+        "bytes": 24529408,
+        "rule": "**/*.ttpf"
+      },
+      {
+        "path": "pack/core_restofworld/data/ttdb/textures_loose.ttpf",
+        "bytes": 21081856,
+        "rule": "**/*.ttpf"
+      },
+      {
+        "path": "pack/core_restofworld/data/ttdb/ui/ttdb_ui.ttpf",
+        "bytes": 4729600,
+        "rule": "**/*.ttpf"
+      },
+      {
+        "path": "pack/story000/data/ttdb/vfx/ttdb_vfx.ttpf",
+        "bytes": 3357184,
+        "rule": "**/*.ttpf"
+      },
+      {
+        "path": "pack/core_restofworld/data/ttdb/vfx/ttdb_vfx.ttpf",
+        "bytes": 3129600,
+        "rule": "**/*.ttpf"
+      },
+      {
+        "path": "xbs_splash.png",
+        "bytes": 2507194,
+        "rule": "*.png"
+      },
+      {
+        "path": "pack/shared_minigame000/data/ttdb/terrain/ttdb_terrain_image_based.ttpf",
+        "bytes": 1427712,
+        "rule": "**/*.ttpf"
+      },
+      {
+        "path": "libHttpClient.GDK.dll",
+        "bytes": 975856,
+        "rule": "*.dll"
+      },
+      {
+        "path": "XboxBvhBuilder.dll",
+        "bytes": 884224,
+        "rule": "*.dll"
+      },
+      {
+        "path": "Catalog000.bin",
+        "bytes": 815104,
+        "rule": "Catalog000.bin"
+      },
+      {
+        "path": "amd_fidelityfx_upscaler_xbox.dll",
+        "bytes": 786432,
+        "rule": "*.dll"
+      },
+      {
+        "path": "msvcp140.dll",
+        "bytes": 565232,
+        "rule": "*.dll"
+      },
+      {
+        "path": "xbs_logo_480.png",
+        "bytes": 404663,
+        "rule": "*.png"
+      },
+      {
+        "path": "vccorlib140.dll",
+        "bytes": 336888,
+        "rule": "*.dll"
+      },
+      {
+        "path": "concrt140.dll",
+        "bytes": 298992,
+        "rule": "*.dll"
+      },
+      {
+        "path": "Bink2Scarlett.dll",
+        "bytes": 255488,
+        "rule": "*.dll"
+      },
+      {
+        "path": "data/ttdb/ui/platform.ttpf",
+        "bytes": 222976,
+        "rule": "data/ttdb/**"
+      },
+      {
+        "path": "XCurl.dll",
+        "bytes": 199152,
+        "rule": "*.dll"
+      },
+      {
+        "path": "msvcp140_2.dll",
+        "bytes": 187888,
+        "rule": "*.dll"
+      },
+      {
+        "path": "vcruntime140.dll",
+        "bytes": 97776,
+        "rule": "*.dll"
+      },
+      {
+        "path": "vcomp140.dll",
+        "bytes": 72176,
+        "rule": "*.dll"
+      },
+      {
+        "path": "msvcp140_atomic_wait.dll",
+        "bytes": 57312,
+        "rule": "*.dll"
+      },
+      {
+        "path": "xbs_logo_150.png",
+        "bytes": 54536,
+        "rule": "*.png"
+      },
+      {
+        "path": "pack/core_restofworld001/data/ttdb/ui/ttdb_ui.ttpf",
+        "bytes": 38656,
+        "rule": "**/*.ttpf"
+      },
+      {
+        "path": "vcruntime140_1.dll",
+        "bytes": 37848,
+        "rule": "*.dll"
+      },
+      {
+        "path": "xbs_logo_store.png",
+        "bytes": 29356,
+        "rule": "*.png"
+      },
+      {
+        "path": "msvcp140_1.dll",
+        "bytes": 26104,
+        "rule": "*.dll"
+      },
+      {
+        "path": "msvcp140_codecvt_ids.dll",
+        "bytes": 22008,
+        "rule": "*.dll"
+      },
+      {
+        "path": "layout_3202719e-b4b4-421c-9f8f-70d1c4a7d60b_xs.xml",
+        "bytes": 13698,
+        "rule": "layout_*.xml"
+      },
+      {
+        "path": "pack/core_licenses/core_licenses_data.rpf",
+        "bytes": 13536,
+        "rule": "pack/core_licenses/**"
+      },
+      {
+        "path": "amd_fidelityfx_loader_xbox.dll",
+        "bytes": 13312,
+        "rule": "*.dll"
+      },
+      {
+        "path": "microsoft_gameconfig.bin",
+        "bytes": 8192,
+        "rule": "microsoft_gameconfig.bin"
+      },
+      {
+        "path": "xbs_logo_44.png",
+        "bytes": 7102,
+        "rule": "*.png"
+      },
+      {
+        "path": "pack/story000_bvh4/story000_bvh4.rpf",
+        "bytes": 5632,
+        "rule": "pack/**/*_bvh4/**"
+      },
+      {
+        "path": "README.txt",
+        "bytes": 3807,
+        "rule": "README.txt"
+      },
+      {
+        "path": "appxmanifest.xml",
+        "bytes": 3394,
+        "rule": "appxmanifest.xml"
+      },
+      {
+        "path": "MicrosoftGame.Config",
+        "bytes": 2542,
+        "rule": "*.Config"
+      },
+      {
+        "path": "bindings.ini",
+        "bytes": 1481,
+        "rule": "bindings.ini"
+      },
+      {
+        "path": "resources.pri",
+        "bytes": 1152,
+        "rule": "*.pri"
+      },
+      {
+        "path": "Update.alignmentchunk",
+        "bytes": 1,
+        "rule": "Update.alignmentchunk"
+      }
+    ]
+  }
+}

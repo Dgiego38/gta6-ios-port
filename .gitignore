@@ -1,0 +1,23 @@
+# macOS
+.DS_Store
+
+# Xcode / XcodeGen (générés)
+ios/GTA6Port.xcodeproj/
+ios/GTA6Port/Info.plist
+ios/build/
+DerivedData/
+*.xcuserstate
+
+# Sorties de build / paquets
+*.ipa
+Payload/
+build-info.txt
+gta6_pack/
+.send_state.json
+
+# Python
+__pycache__/
+*.pyc
+
+# Divers
+*.log

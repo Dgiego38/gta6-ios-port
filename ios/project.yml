@@ -1,0 +1,85 @@
+name: GTA6Port
+
+options:
+  bundleIdPrefix: com.dgiego
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  generateEmptyDirectories: false
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+    DEAD_CODE_STRIPPING: "YES"
+    SWIFT_STRICT_CONCURRENCY: minimal
+
+targets:
+  GTA6Port:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: GTA6Port/Sources
+      - path: GTA6Port/Resources
+        buildPhase: resources
+    info:
+      path: GTA6Port/Info.plist
+      properties:
+        CFBundleDisplayName: "GTA6 Port"
+        CFBundleName: GTA6Port
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        CFBundleDevelopmentRegion: fr
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UIApplicationSupportsIndirectInputEvents: true
+        GCSupportsControllerUserInteraction: true
+        GCSupportedGameControllers:
+          - ProfileName: Extended Gamepad
+          - ProfileName: Micro Gamepad
+          - ProfileName: Directional Gamepad
+        ITSAppUsesNonExemptEncryption: false
+        UIRequiredDeviceCapabilities:
+          - arm64
+          - metal
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dgiego.gta6iosport
+        PRODUCT_NAME: GTA6Port
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: "NO"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
+        GENERATE_INFOPLIST_FILE: "NO"
+        SWIFT_EMIT_LOC_STRINGS: "NO"
+        SUPPORTS_MACCATALYST: "NO"
+
+schemes:
+  GTA6Port:
+    build:
+      targets:
+        GTA6Port: all
+    run:
+      config: Debug
+    profile:
+      config: Release
+    archive:
+      config: Release

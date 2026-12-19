@@ -1,0 +1,98 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build unsigned .ipa (arm64)
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: |
+          xcodegen generate
+          ls -la
+
+      - name: Build iphoneos arm64 (no code signing)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project GTA6Port.xcodeproj \
+            -scheme GTA6Port \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            clean build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+
+      - name: Package Payload/GTA6Port.app into GTA6iOSPort.ipa
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/build/Build/Products/Release-iphoneos/GTA6Port.app"
+          if [ ! -d "$APP" ]; then
+            echo "::error::GTA6Port.app introuvable après compilation"
+            find "$RUNNER_TEMP/build" -maxdepth 6 -name "*.app" || true
+            exit 1
+          fi
+          rm -rf Payload GTA6iOSPort.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          # Vérifie l'architecture embarquée
+          lipo -info "Payload/GTA6Port.app/GTA6Port"
+          zip -qry GTA6iOSPort.ipa Payload
+          ls -lh GTA6iOSPort.ipa
+          unzip -l GTA6iOSPort.ipa | sed -n '1,25p'
+          {
+            echo "commit=${GITHUB_SHA}"
+            echo "run=https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "xcode=$(xcodebuild -version | tr '\n' ' ')"
+            echo "sha256=$(shasum -a 256 GTA6iOSPort.ipa | awk '{print $1}')"
+            echo "bytes=$(stat -f%z GTA6iOSPort.ipa)"
+          } > build-info.txt
+          cat build-info.txt
+
+      - name: Upload GTA6iOSPort.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTA6iOSPort-ipa
+          path: |
+            GTA6iOSPort.ipa
+            build-info.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 14
