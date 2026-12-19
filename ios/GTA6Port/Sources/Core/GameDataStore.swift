@@ -198,14 +198,16 @@ final class GameDataStore: ObservableObject {
                     self?.status = .verifying(progress: progress)
                 }
             }
+            let failures = mismatches
             await MainActor.run { [weak self] in
                 guard let self else { return }
-                if mismatches.isEmpty {
+                if failures.isEmpty {
                     self.status = .ready
                     self.lastError = nil
                 } else {
-                    self.lastError = "Fichiers corrompus : " + mismatches.joined(separator: ", ")
-                    self.status = .corrupt(mismatches.joined(separator: ", "))
+                    let summary = failures.joined(separator: ", ")
+                    self.lastError = "Fichiers corrompus : " + summary
+                    self.status = .corrupt(summary)
                 }
                 self.lastCheck = Date()
             }

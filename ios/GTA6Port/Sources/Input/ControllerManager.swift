@@ -328,9 +328,9 @@ final class ControllerManager: ObservableObject {
                 let level = battery?.batteryLevel ?? -1
                 let percent = level >= 0 ? Int((level * 100).rounded()) : nil
                 return PadInfo(id: UUID().uuidString,
-                               name: controller.productCategory ?? vendor,
+                               name: controller.productCategory.isEmpty ? vendor : controller.productCategory,
                                vendorName: vendor,
-                               productCategory: controller.productCategory ?? "",
+                               productCategory: controller.productCategory,
                                family: family,
                                batteryPercent: percent,
                                charging: battery?.batteryState == .charging)

@@ -65,7 +65,7 @@ struct VirtualStick: View {
     private var maxTravel: CGFloat { size * 0.30 }
 
     var body: some View {
-        let base = ZStack {
+        ZStack {
             Circle()
                 .fill(Color.black.opacity(0.30))
             Circle()

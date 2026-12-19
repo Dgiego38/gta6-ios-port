@@ -171,7 +171,7 @@ struct AboutView: View {
         return list.map { c in
             let fam = ControllerManager.detectFamily(productCategory: c.productCategory,
                                                      vendorName: c.vendorName)
-            return "\(c.vendorName ?? "?") | cat=\(c.productCategory ?? "-") | vendor=\(c.vendorName ?? "-") | famille=\(fam.rawValue) | extended=\(c.extendedGamepad != nil)"
+            return "\(c.vendorName ?? "?") | cat=\(c.productCategory.isEmpty ? "-" : c.productCategory) | vendor=\(c.vendorName ?? "-") | famille=\(fam.rawValue) | extended=\(c.extendedGamepad != nil)"
         }.joined(separator: "\n")
     }
 
