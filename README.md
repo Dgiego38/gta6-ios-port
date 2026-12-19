@@ -6,14 +6,15 @@ Portage iOS non officiel (SwiftUI + Metal) de GTA VI, construit et empaqueté au
 
 ---
 
-## Ce que fait la V1.3 (itération 4 — testable sur ton iPhone)
+## Ce que fait la V1.4 (itération 5 — testable sur ton iPhone)
 
-| Bloc | État V1.3 |
+| Bloc | État V1.4 |
 |---|---|
-| **Catalogue complet des fichiers** | `tools/make_catalog.py` scanne tout `game` (111 fichiers, 224 Go décimaux) et embarque `game_catalog.json` dans l'app : chaque fichier de base est **identifié et groupé** (Monde & moteur, Audio, Scénario, Cinématiques, Navigation, Animations, Packs, Décor, Mini-jeux, BVH4, Fichiers Xbox/PC). |
-| **Import sélectif (ZIP ou dossier)** | L'app demande la **source** (ZIP ou dossier du jeu) dans le **sélecteur Fichiers** iOS. Elle affiche ce qu'elle a reconnu, **demande ce que tu veux garder**, calcule la taille réelle et **vérifie l'espace libre de l'iPhone**, puis copie / extrait en flux **uniquement la sélection** dans `Documents/GameData`. |
-| **Tout est déjà prêt côté PC** | `D:\gta6-ios\GTA6iOSPort-GameData.zip` (produit par `tools/make_zip.py`, ZIP « stocké » ZIP64 sans recompression) contient le paquet `iphone` : plus besoin de zipper toi-même. |
-| **Reprise & intégrité** | Chemin mémorisé (marque-page security-scoped), reprise après interruption (fichiers déjà complets sautés), manifeste écrit en dernier, vérification taille + CRC32 à l'extraction, `Vérifier` (présence + taille) et `SHA-256` complet à la demande. |
+| **Jeu lu sur le disque externe** | Branche un **disque dur / SSD USB-C** à l'iPhone, ouvre **Jeu & fichiers** → **Choisir le dossier du jeu** et sélectionne le dossier `game` dans **Fichiers**. L'app **lit le jeu directement sur le disque** : **aucune copie** dans `Documents/GameData`, **0 octet écrit**. Le chemin est mémorisé (marque-page security-scoped) et retrouvé au lancement. |
+| **Catalogue complet des fichiers** | `tools/make_catalog.py` scanne tout `game` (111 fichiers, 224 Go décimaux) et embarque `game_catalog.json` dans l'app : chaque fichier de base est **identifié et groupé** (Monde & moteur, Audio, Scénario, Cinématiques, Navigation, Animations, Packs, Décor, Mini-jeux, BVH4, Fichiers Xbox/PC). L'écran affiche ce que le disque contient et ce qui manque. |
+| **Compatibilité + shaders** | Le bouton **VÉRIFIER & SHADERS** contrôle la présence et la taille des fichiers sur le disque (groupe Monde & moteur obligatoire), puis recompile les **shaders Metal pour la puce de l'iPhone**. Aucune conversion des shaders Xbox (DXIL/SC), qui ne sont pas exécutables sur Metal. |
+| **ZIP encore possible** | Un ZIP du jeu reste accepté : dans ce cas seulement, l'app **importe la sélection** dans `Documents/GameData` (copie/extraction en flux, espace libre vérifié). |
+| **Reprise & intégrité** | Chemin mémorisé (marque-page security-scoped), `Vérifier` (présence + taille) en lecture directe, reprise après interruption en mode ZIP (fichiers déjà complets sautés), manifeste écrit en dernier, CRC32 à l'extraction, `SHA-256` complet à la demande en mode installé. |
 | **Recompilation des shaders** | Après import : compilation de la bibliothèque Metal **sur l'iPhone**, pipelines MSAA 1×/2×/4× et **cache binaire Metal** (`MTLBinaryArchive` → `shaders_ios.metallib`) + rapport par puce. |
 | **Menus refaits & navigation fiable** | Navigation par **pile d'écrans** (plus aucune feuille modale bloquante) : bouton **Retour** bien visible sur chaque écran, **B / Échap** de la manette revient en arrière, et depuis la pause **Quitter vers le menu principal** ramène au launcher sans quitter l'app. Launcher, Jeu & fichiers, Réglages et À propos ont une nouvelle presentation (cartes vitrées, hiérarchie claire, accents par section). |
 | **Paysage forcé** | L'app est **verrouillée en paysage dès le lancement**, même si le verrou de rotation est activé. Tous les écrans tiennent dans la hauteur utile, **sans défilement ni texte tronqué**. |
@@ -25,7 +26,7 @@ Portage iOS non officiel (SwiftUI + Metal) de GTA VI, construit et empaqueté au
 
 ### Ce que ce portage n'est pas (encore)
 
-Le paquet de données est une build **Xbox Series** : `game_scarlett_master.exe`, `gameos.xvd`, DLL DirectX, archives `.rpf` propriétaires (RAGE). Ce binaire ne peut pas s'exécuter sur iOS tel quel, et les shaders Xbox (DXIL/SC) de `shaders.rpf` **ne sont pas convertibles en Metal par cette app**. La « recompilation des shaders » précompile les **équivalents Metal du runtime** (pipelines + cache binaire propre à la puce) ; elle ne traduit pas le bytecode Xbox. Le plan détaillé est dans [`docs/ROADMAP.md`](docs/ROADMAP.md) et [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Le paquet de données est une build **Xbox Series** : `game_scarlett_master.exe`, `gameos.xvd`, DLL DirectX, archives `.rpf` propriétaires (RAGE). Ce binaire ne peut pas s'exécuter sur iOS tel quel, et les shaders Xbox (DXIL/SC) de `shaders.rpf` **ne sont pas convertibles en Metal par cette app**. La « recompilation des shaders » précompile les **équivalents Metal du runtime** (pipelines + cache binaire propre à la puce) ; elle ne traduit pas le bytecode Xbox. La V1.4 lit donc **le jeu complet directement sur le disque externe** (identification, contrôle de compatibilité, shaders, menus), sans copie ; le runtime du jeu lui-même reste un bootstrap Metal. Le plan détaillé est dans [`docs/ROADMAP.md`](docs/ROADMAP.md) et [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ---
 
@@ -41,10 +42,8 @@ python tools/make_zip.py --src "D:\gta6-ios\pack\GameData" `
   --out "D:\gta6-ios\GTA6iOSPort-GameData.zip"
 ```
 
-5. Copier ce ZIP sur l'iPhone dans **Fichiers** (câble / Finder, Apple Devices, AirDrop ou iCloud Drive) — aucun serveur Wi-Fi.
-6. Au premier lancement, l'app ouvre l'écran **Jeu & fichiers** et le **sélecteur Fichiers** : choisir le ZIP (ou un dossier du jeu). L'app reconnaît les fichiers, propose par défaut ce qui tient dans l'espace libre, vous laissez cocher ce que vous voulez garder, puis **IMPORTER LA SÉLECTION** → progression (fichiers → manifeste → shaders iPhone) → **JOUER MAINTENANT**.
-
-> Prévoir la place pour **le ZIP (~79 Go) + les fichiers importés (~79 Go)** pendant l'import. Une fois l'installation terminée, le ZIP peut être supprimé de Fichiers pour récupérer la place. L'app ne le modifie jamais.
+5. **Mode disque externe (recommandé)** : brancher le disque (ou une clé USB-C) contenant `game` sur l'iPhone, ouvrir l'app → **Jeu & fichiers** → **CHOISIR LE DOSSIER DU JEU** → sélectionner le dossier `game` dans **Fichiers**. L'app lit le jeu sur place (**0 octet copié**), affiche les groupes reconnus, puis **VÉRIFIER & SHADERS** → **JOUER MAINTENANT**. Le disque doit rester branché pendant la session ; il n'est jamais modifié.
+6. **Mode ZIP (option)** : copier le ZIP dans **Fichiers** (câble / Finder, Apple Devices, AirDrop ou iCloud Drive), le choisir dans l'app, cocher les groupes et **IMPORTER LA SÉLECTION** dans `Documents/GameData` (prévoir le ZIP + les fichiers importés, ~79 Go chacun).
 
 ### Ce que contient le ZIP fourni (et le catalogue)
 
@@ -149,9 +148,10 @@ Les glyphes affichés suivent la manette connectée : **✕ ○ □ △** (PlayS
 ios/project.yml                   Définition du projet Xcode (XcodeGen), paysage uniquement
 ios/GTA6Port/Sources/
   App/                            Point d'entrée SwiftUI, routage par pile (RootView), verrou paysage
-  Core/                           AppModel (navigation), GameDataStore (catalogue, source, import sélectif,
-                                  reprise, SHA-256), GameCatalog, ZipArchive (flux ZIP64), ShaderForge
-                                  (compilation Metal + cache binaire), SettingsStore, DeviceCapabilities
+  Core/                           AppModel (navigation), GameDataStore (catalogue, source externe lue
+                                  sur place, import sélectif ZIP, reprise, SHA-256), GameCatalog,
+                                  ZipArchive (flux ZIP64), ShaderForge (compilation Metal + cache binaire),
+                                  SettingsStore, DeviceCapabilities
   Input/                          ControllerManager (GCController, familles, glyphes), GameInput
   UI/                             Theme (MenuScaffold + retour), Launcher, Jeu & fichiers, Réglages,
                                   À propos, manette (paysage, sans défilement)
@@ -174,4 +174,4 @@ docs/                             ARCHITECTURE.md, ROADMAP.md, TESTING.md
 2. Tu testes (voir la checklist [`docs/TESTING.md`](docs/TESTING.md)) et tu me remontes : bug, écran, comportement manette, perfs, taille.
 3. Je corrige, je pousse sur `main`, GitHub Actions reconstruit, tu reprends le nouvel artifact.
 
-Les fonctionnalités utiles sont conservées d'une itération à l'autre. L'itération 4 (V1.3) remplace l'import « ZIP complet obligatoire » par un **catalogue complet + sélection de ce qu'on garde + contrôle d'espace libre + import depuis un ZIP ou un dossier**, fournit le **ZIP tout prêt** et refait les **menus + la navigation retour**.
+Les fonctionnalités utiles sont conservées d'une itération à l'autre. L'itération 5 (V1.4) fait lire **le jeu complet directement sur un disque externe branché à l'iPhone** : **aucune copie** dans l'app, contrôle de compatibilité (111 fichiers du catalogue), **shaders Metal iPhone**, menus et retour fiables. Le mode ZIP avec import sélectif reste disponible en option.

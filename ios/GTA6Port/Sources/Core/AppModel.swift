@@ -40,6 +40,8 @@ final class AppModel: ObservableObject {
 
     func bootstrap() {
         store.refresh()
+        // Disque externe mémorisé : retrouve le jeu directement sur le disque.
+        store.restoreSourceIfNeeded()
         controllers.start()
     }
 

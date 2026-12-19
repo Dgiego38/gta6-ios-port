@@ -3,13 +3,23 @@
 ## A. Installer l'artifact
 
 1. GitHub → **Actions** → **Build iOS IPA** (dernier run vert) → artifact **`GTA6iOSPort-ipa`**.
-2. Dézipper : `GTA6iOSPort.ipa` + `build-info.txt` (version **1.3.0**, build **4**).
+2. Dézipper : `GTA6iOSPort.ipa` + `build-info.txt` (version **1.4.0**, build **5**).
 3. Installer via Sideloadly / AltStore / SideStore / TrollStore (l'`.ipa` est non signé).
 4. Aucune demande de réseau local : pas de transfert PC/Wi-Fi.
 
-## B. Checklist V1.3 (à me renvoyer avec ce qui coince)
+## B. Checklist V1.4 (à me renvoyer avec ce qui coince)
 
-### Fichiers prêts (PC → iPhone)
+### Disque externe (mode principal)
+- [ ] Brancher un disque/SSD/clé **USB-C** contenant le dossier `game` du jeu sur l'iPhone ; il apparaît dans **Fichiers**.
+- [ ] App → **Jeu & fichiers** → **CHOISIR LE DOSSIER DU JEU** → sélectionner `game` (ou son parent) → badge **SUR PLACE**, nombre de fichiers reconnus et taille.
+- [ ] L'écran **Compatibilité & shaders** affiche **LECTURE DIRECTE**, le disque libre, la sélection ; **aucune** demande d'espace pour une copie.
+- [ ] **VÉRIFIER & SHADERS** : étapes **Contrôle → Shaders → Prêt**, puis rapport shaders (puce, pipelines, cache).
+- [ ] **JOUER MAINTENANT** ouvre la scène ; l'app ne crée **aucun** fichier de jeu dans `Documents/GameData`.
+- [ ] Quitter/rouvrir l'app : le disque est retrouvé (marque-page) ; s'il est débranché, message clair et proposition de rechoisir le dossier.
+- [ ] Débrancher le disque puis **Vérifier** : état **INCOMPLET** / message, pas de plantage.
+- [ ] **Oublier** efface le chemin mémorisé (le disque n'est jamais modifié).
+
+### Fichiers prêts (PC → iPhone, mode ZIP optionnel)
 - [ ] Sur le PC : `D:\gta6-ios\GTA6iOSPort-GameData.zip` existe (ZIP « stocké » ZIP64, ~79 Go décimaux) — plus besoin de zipper `pack\GameData` soi-même.
 - [ ] Copier ce ZIP dans **Fichiers** sur l'iPhone (câble / Finder, Apple Devices, AirDrop ou iCloud Drive).
 

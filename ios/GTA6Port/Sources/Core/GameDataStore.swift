@@ -182,6 +182,9 @@ final class GameDataStore: ObservableObject {
     @Published private(set) var zipSource: ZipSource?
     /// Source inspectée (dossier ou ZIP) prête pour le choix des groupes.
     @Published private(set) var source: SourceState?
+    /// Racine du dossier du jeu quand il est lu sur place (disque externe) :
+    /// aucun fichier n'est copié dans l'app.
+    @Published private(set) var externalRoot: URL?
     /// Groupes du catalogue cochés pour le prochain import.
     @Published private(set) var selection: Set<String> = ["core"]
     /// Espace libre (octets) sur le volume de Documents.
@@ -196,6 +199,9 @@ final class GameDataStore: ObservableObject {
 
     private var verifyTask: Task<Void, Never>?
     private var importTask: Task<Void, Never>?
+    /// Jeton d'accès security-scoped gardé pendant toute la session pour lire
+    /// directement le dossier du jeu sur le disque externe.
+    private var externalScope: URL?
     private let defaults = UserDefaults.standard
 
     private enum Keys {
@@ -220,6 +226,15 @@ final class GameDataStore: ObservableObject {
         ShaderForge.reportIsCurrent(shaderReport)
     }
 
+    /// Vrai quand la source est un dossier lu sur place (disque externe) :
+    /// l'app ne copie rien dans Documents/GameData.
+    var isExternalMode: Bool { source?.kind == .folder }
+
+    /// URL réelle d'un fichier du catalogue dans la source externe.
+    func externalFileURL(for match: SourceMatch) -> URL? {
+        externalRoot?.appendingPathComponent(match.sourcePath)
+    }
+
     init() {
         createFolders()
         loadZipSource()
@@ -239,7 +254,8 @@ final class GameDataStore: ObservableObject {
     }
 
     func refreshFreeSpace() {
-        freeBytes = ZipArchive.availableCapacity(at: gameDataURL)
+        // En lecture directe, la jauge affiche l'espace du disque externe.
+        freeBytes = ZipArchive.availableCapacity(at: externalRoot ?? gameDataURL)
     }
 
     // MARK: Contrôle
@@ -249,6 +265,11 @@ final class GameDataStore: ObservableObject {
     func refresh() {
         lastCheck = Date()
         refreshFreeSpace()
+
+        if isExternalMode {
+            refreshExternal()
+            return
+        }
 
         guard FileManager.default.fileExists(atPath: manifestURL.path) else {
             manifest = nil
@@ -304,10 +325,82 @@ final class GameDataStore: ObservableObject {
         }
     }
 
+    /// Contrôle en lecture directe : chaque fichier du catalogue trouvé dans la
+    /// source externe est vérifié (présence + taille). Le groupe « Monde &
+    /// moteur » doit être complet pour que l'état passe à PRÊT.
+    private func refreshExternal() {
+        guard let state = source, let root = externalRoot else {
+            manifest = nil
+            files = []
+            missingPaths = []
+            presentBytes = 0
+            expectedBytes = 0
+            status = .noManifest
+            return
+        }
+
+        let matches = Array(state.matches.values)
+        var rows: [GameFileStatus] = []
+        var missing: [String] = []
+        var present: Int64 = 0
+        var expected: Int64 = 0
+
+        for match in matches {
+            let actual = Self.fileSize(root.appendingPathComponent(match.sourcePath))
+            rows.append(GameFileStatus(path: match.installPath,
+                                       expectedBytes: match.size,
+                                       actualBytes: actual))
+            expected += match.size
+            if let actual {
+                present += actual
+            } else {
+                missing.append(match.installPath)
+            }
+        }
+
+        // Le groupe « Monde & moteur » doit être présent en entier.
+        if let core = catalog.group("core") {
+            for file in core.files where state.matches[file.path] == nil {
+                if !missing.contains(file.path) { missing.append(file.path) }
+            }
+        }
+
+        let partial = rows.filter { $0.present && !$0.sizeOK }.count
+        files = rows.sorted { $0.expectedBytes > $1.expectedBytes }
+        missingPaths = missing
+        presentBytes = present
+        expectedBytes = expected
+        lastError = nil
+        manifest = GameManifest(schemaVersion: 1,
+                                generatedAt: ISO8601DateFormatter().string(from: Date()),
+                                preset: "external",
+                                presetDescription: "Lecture directe sur disque externe (aucune copie)",
+                                sourceRoot: state.name,
+                                fileCount: matches.count,
+                                extractedBytes: expected,
+                                target: nil,
+                                files: matches.map {
+                                    GameManifest.Entry(path: $0.installPath,
+                                                       size: $0.size,
+                                                       sha256: nil,
+                                                       tier: nil,
+                                                       resumed: nil)
+                                },
+                                notes: ["Source externe : \(state.name). Aucun fichier copié dans l'app."])
+        status = (missing.isEmpty && partial == 0 && !matches.isEmpty)
+            ? .ready
+            : .incomplete(missing: missing.count, partial: partial)
+    }
+
     /// Vérification profonde : recalcule le SHA-256 de chaque archive qui a
     /// une empreinte dans le manifeste. Opération lente → à lancer à la demande.
     func deepVerify() {
         verifyTask?.cancel()
+        if isExternalMode {
+            lastError = "Lecture directe : le catalogue ne contient pas d'empreintes SHA-256. « Vérifier » contrôle la présence et la taille des fichiers sur le disque."
+            refresh()
+            return
+        }
         guard let manifest, !manifest.files.isEmpty else {
             status = .noManifest
             return
@@ -385,12 +478,31 @@ final class GameDataStore: ObservableObject {
     /// Oublie la source mémorisée (les fichiers déjà installés restent).
     func forgetZipSource() {
         guard !install.isBusy else { return }
+        deactivateExternalScope()
         defaults.removeObject(forKey: Keys.zipSource)
         defaults.removeObject(forKey: Keys.selection)
         zipSource = nil
         source = nil
         selection = ["core"]
         lastError = nil
+        refresh()
+    }
+
+    /// Garde l'accès security-scoped au dossier du disque externe pendant
+    /// toute la session (lecture directe des archives).
+    private func activateExternalScope(_ url: URL) {
+        deactivateExternalScope()
+        _ = url.startAccessingSecurityScopedResource()
+        externalScope = url
+        externalRoot = url
+    }
+
+    private func deactivateExternalScope() {
+        if let scope = externalScope {
+            scope.stopAccessingSecurityScopedResource()
+        }
+        externalScope = nil
+        externalRoot = nil
     }
 
     private func saveSelection() {
@@ -505,10 +617,17 @@ final class GameDataStore: ObservableObject {
                                 totalMatchedBytes: found.values.reduce(Int64(0)) { $0 + $1.size },
                                 matchedFileCount: found.count)
         source = state
+        if isDirectory {
+            // Lecture directe : on garde l'accès au dossier (disque externe).
+            activateExternalScope(url)
+        } else {
+            deactivateExternalScope()
+        }
         install = InstallProgress()
         lastError = nil
         refreshFreeSpace()
         lastError = nil
+        refresh()
 
         if restoreSavedSelection, let saved = defaults.stringArray(forKey: Keys.selection) {
             let valid = Set(saved).intersection(matchedGroups).union(["core"])
@@ -560,14 +679,17 @@ final class GameDataStore: ObservableObject {
     }
 
     /// Octets restant à écrire (les fichiers déjà complets sont sautés).
+    /// En lecture directe, rien n'est écrit : zéro octet à prévoir.
     var requiredAdditionalBytes: Int64 {
-        Self.additionalBytes(for: selectedMatches, base: gameDataURL)
+        if isExternalMode { return 0 }
+        return Self.additionalBytes(for: selectedMatches, base: gameDataURL)
     }
 
     /// Marge de sécurité pour les écritures (manifeste, cache shaders).
     var selectionMarginBytes: Int64 { 300_000_000 }
 
     var fitsStorage: Bool {
+        if isExternalMode { return true }
         if requiredAdditionalBytes == 0 { return true }
         // Capacité inconnue (0) : on ne bloque pas, l'écriture échouera
         // proprement si la place manque réellement.
@@ -594,6 +716,13 @@ final class GameDataStore: ObservableObject {
     func autoSelect() {
         guard let state = source else {
             selection = ["core"]
+            return
+        }
+        if state.kind == .folder {
+            // Lecture directe : la place n'a plus d'importance, tout ce que la
+            // source contient peut être coché.
+            selection = state.matchedGroups.union(["core"])
+            saveSelection()
             return
         }
         refreshFreeSpace()
@@ -647,6 +776,10 @@ final class GameDataStore: ObservableObject {
         guard !picked.isEmpty else {
             lastError = "Aucun fichier sélectionné n'est présent dans la source."
             return false
+        }
+        // Dossier choisi (disque externe) : lecture directe, aucune copie.
+        if state.kind == .folder {
+            return startExternalRun(state: state, picked: picked)
         }
         refreshFreeSpace()
         let remaining = Self.additionalBytes(for: picked, base: gameDataURL)
@@ -873,6 +1006,106 @@ final class GameDataStore: ObservableObject {
         return true
     }
 
+    /// Lecture directe depuis un dossier (disque externe branché à l'iPhone) :
+    /// contrôle de compatibilité (présence + taille), puis recompilation des
+    /// shaders Metal. Aucun fichier n'est copié dans Documents/GameData.
+    @discardableResult
+    private func startExternalRun(state: SourceState, picked: [SourceMatch]) -> Bool {
+        guard let root = externalRoot else {
+            lastError = "Le disque du jeu n'est plus accessible. Rebranchez-le et choisissez à nouveau le dossier du jeu."
+            return false
+        }
+        let shadersMatch = state.matches["shaders.rpf"]
+        let shadersURL = shadersMatch.flatMap { externalFileURL(for: $0) }
+        let total = picked.reduce(Int64(0)) { $0 + $1.size }
+        lastError = nil
+        verifyTask?.cancel()
+        verifyTask = nil
+        let started = Date()
+
+        install = InstallProgress(stage: .validating,
+                                  fileCount: picked.count,
+                                  totalBytes: total,
+                                  fraction: 0,
+                                  message: "Contrôle des fichiers sur le disque externe (aucune copie)…")
+
+        importTask = Task.detached(priority: .userInitiated) { [weak self] in
+            let scoped = root.startAccessingSecurityScopedResource()
+            defer { if scoped { root.stopAccessingSecurityScopedResource() } }
+
+            var missing: [String] = []
+            var modified: [String] = []
+            for match in picked {
+                let size = Self.fileSize(root.appendingPathComponent(match.sourcePath))
+                if size == nil {
+                    missing.append(match.installPath)
+                } else if size != match.size {
+                    modified.append(match.installPath)
+                }
+            }
+            if !missing.isEmpty || !modified.isEmpty {
+                let detail = (missing + modified).prefix(3).joined(separator: ", ")
+                await self?.failImport("Fichiers introuvables ou modifiés sur le disque : \(detail). Rebranchez le disque et resélectionnez le dossier.",
+                                       elapsed: Date().timeIntervalSince(started))
+                return
+            }
+
+            await MainActor.run { [weak self] in
+                self?.refresh()
+            }
+
+            await self?.updateInstall { p in
+                p.stage = .shaders
+                p.fraction = 0
+                p.message = "Précompilation Metal pour \(DeviceCapabilities.shared.chip.chipName)…"
+            }
+            let result = ShaderForge.compile(shadersArchiveURL: shadersURL) { fraction, label in
+                Task { @MainActor [weak self] in
+                    self?.updateInstall { p in
+                        p.fraction = fraction
+                        p.message = label
+                    }
+                }
+            }
+            let elapsed = Date().timeIntervalSince(started)
+
+            switch result {
+            case .success(let report):
+                await MainActor.run { [weak self] in
+                    guard let self else { return }
+                    self.shaderReport = report
+                    let bytes = self.selectedBytes
+                    self.install = InstallProgress(stage: .done,
+                                                   fileCount: picked.count,
+                                                   writtenBytes: bytes,
+                                                   totalBytes: bytes,
+                                                   fraction: 1,
+                                                   message: "Jeu lu sur le disque externe (aucune copie) + shaders Metal prêts pour \(report.chipName).",
+                                                   duration: elapsed,
+                                                   shaderReport: report)
+                    self.lastCheck = Date()
+                    self.refreshFreeSpace()
+                }
+            case .failure(let error):
+                await MainActor.run { [weak self] in
+                    guard let self else { return }
+                    let bytes = self.selectedBytes
+                    self.install = InstallProgress(stage: .done,
+                                                   fileCount: picked.count,
+                                                   writtenBytes: bytes,
+                                                   totalBytes: bytes,
+                                                   fraction: 1,
+                                                   message: "Jeu lu sur le disque externe. Shaders non recompilés.",
+                                                   error: error.localizedDescription,
+                                                   duration: elapsed,
+                                                   shaderReport: self.shaderReport)
+                    self.lastCheck = Date()
+                }
+            }
+        }
+        return true
+    }
+
     /// Relance l'import de la sélection mémorisée. Retourne `false` si la
     /// source n'est plus résoluble.
     @discardableResult
@@ -895,9 +1128,11 @@ final class GameDataStore: ObservableObject {
     /// Abandonne la source en attente (sans toucher aux fichiers installés).
     func cancelSource() {
         guard !install.isBusy else { return }
+        deactivateExternalScope()
         source = nil
         install = InstallProgress()
         lastError = nil
+        refresh()
     }
 
     private func failImport(_ message: String, elapsed: Double) async {
@@ -914,13 +1149,17 @@ final class GameDataStore: ObservableObject {
         }
     }
 
-    /// Supprime toutes les données extraites + le cache de shaders.
+    /// Supprime toutes les données extraites + le cache de shaders. En lecture
+    /// directe, le disque externe n'est jamais modifié : seuls le cache de
+    /// shaders et l'état affiché sont réinitialisés.
     func wipeInstalledData() {
         guard !install.isBusy else { return }
         verifyTask?.cancel()
         verifyTask = nil
-        try? FileManager.default.removeItem(at: gameDataURL)
-        createFolders()
+        if !isExternalMode {
+            try? FileManager.default.removeItem(at: gameDataURL)
+            createFolders()
+        }
         ShaderForge.removeArtifacts()
         shaderReport = nil
         install = InstallProgress()

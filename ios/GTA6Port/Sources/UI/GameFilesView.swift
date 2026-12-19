@@ -46,9 +46,12 @@ struct GameFilesView: View {
             return "\(store.install.title) • \(store.status.label)"
         }
         if let manifest = store.manifest {
+            if store.isExternalMode {
+                return "Disque externe : \(manifest.files.count) archives • \(Format.bytes(store.presentBytes)) • aucune copie"
+            }
             return "Installé : \(manifest.files.count) archives • \(Format.bytes(store.presentBytes)) / \(Format.bytes(store.expectedBytes))"
         }
-        return "Choisir la source → cocher ce qu'on garde → vérifier la place → importer + shaders iPhone"
+        return "Dossier du jeu sur disque externe → contrôle → shaders iPhone • lecture directe, aucune copie"
     }
 
     private func close() {
@@ -87,9 +90,9 @@ struct GameFilesView: View {
                     SectionTitle(text: "1 • Source du jeu")
                     Spacer(minLength: 0)
                     if let source = store.source {
-                        StatusPill(text: source.kind == .zip ? "ZIP" : "DOSSIER",
-                                   color: Palette.cyan,
-                                   icon: source.kind.icon)
+                        StatusPill(text: source.kind == .zip ? "ZIP" : "SUR PLACE",
+                                   color: source.kind == .zip ? Palette.cyan : Palette.ok,
+                                   icon: source.kind == .zip ? "doc.zipper" : "externaldrive.connected.to.line.below")
                     } else {
                         StatusPill(text: "AUCUNE", color: Palette.warn, icon: "folder.badge.questionmark")
                     }
@@ -102,11 +105,12 @@ struct GameFilesView: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
 
-                    Text("\(source.kind.label) • \(source.matchedFileCount) fichiers du jeu reconnus • \(Format.bytes(source.totalMatchedBytes))")
+                    Text(sourceInfoLine(source))
                         .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(Palette.textDim)
-                        .lineLimit(1)
+                        .lineLimit(2)
                         .minimumScaleFactor(0.62)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     HStack(spacing: 5) {
                         SecondaryButton(title: "Changer de source",
@@ -128,7 +132,7 @@ struct GameFilesView: View {
                         .foregroundStyle(Palette.text)
                         .lineLimit(1)
 
-                    Text("Choisissez le ZIP du jeu ou le dossier du jeu dans Fichiers. Rien n'est copié : l'app lit seulement la liste des fichiers.")
+                    Text("Branchez le disque, puis choisissez le dossier du jeu dans Fichiers. L'app lit le jeu sur place : rien n'est copié dans l'app.")
                         .font(.system(size: 9.5, weight: .medium))
                         .foregroundStyle(Palette.textDim)
                         .lineLimit(2)
@@ -141,7 +145,7 @@ struct GameFilesView: View {
                         HStack(spacing: 7) {
                             Image(systemName: "folder.badge.plus")
                                 .font(.system(size: 13, weight: .black))
-                            Text("CHOISIR UN ZIP OU UN DOSSIER")
+                            Text("CHOISIR LE DOSSIER DU JEU")
                                 .font(.system(size: 11.5, weight: .heavy, design: .rounded))
                                 .tracking(0.4)
                                 .lineLimit(1)
@@ -181,10 +185,12 @@ struct GameFilesView: View {
         Card(padding: 9, accent: Palette.ok) {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
-                    SectionTitle(text: "2 • Place & import")
+                    SectionTitle(text: store.isExternalMode ? "2 • Compatibilité & shaders" : "2 • Place & import")
                     Spacer(minLength: 0)
                     if store.source == nil {
                         StatusPill(text: "EN ATTENTE", color: Palette.textFaint, icon: "hourglass")
+                    } else if store.isExternalMode {
+                        StatusPill(text: "LECTURE DIRECTE", color: Palette.ok, icon: "externaldrive.fill.badge.checkmark")
                     } else if store.fitsStorage {
                         StatusPill(text: "ÇA TIENT", color: Palette.ok, icon: "checkmark.circle.fill")
                     } else {
@@ -193,7 +199,7 @@ struct GameFilesView: View {
                 }
 
                 HStack(spacing: 4) {
-                    Text("Libre : \(Format.bytes(store.freeBytes))")
+                    Text(store.isExternalMode ? "Disque : \(Format.bytes(store.freeBytes)) libres" : "Libre : \(Format.bytes(store.freeBytes))")
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
                         .foregroundStyle(Palette.text)
                     Spacer(minLength: 4)
@@ -204,20 +210,22 @@ struct GameFilesView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.68)
 
-                GeometryReader { geo in
-                    let ratio = gaugeRatio
-                    let tint: Color = store.source == nil
-                        ? Palette.textFaint
-                        : (store.fitsStorage ? Palette.ok : Palette.bad)
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.08))
-                        Capsule()
-                            .fill(LinearGradient(colors: [tint, tint.opacity(0.65)],
-                                                 startPoint: .leading, endPoint: .trailing))
-                            .frame(width: max(ratio > 0 ? 6 : 0, geo.size.width * CGFloat(ratio)))
+                if !store.isExternalMode {
+                    GeometryReader { geo in
+                        let ratio = gaugeRatio
+                        let tint: Color = store.source == nil
+                            ? Palette.textFaint
+                            : (store.fitsStorage ? Palette.ok : Palette.bad)
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.white.opacity(0.08))
+                            Capsule()
+                                .fill(LinearGradient(colors: [tint, tint.opacity(0.65)],
+                                                     startPoint: .leading, endPoint: .trailing))
+                                .frame(width: max(ratio > 0 ? 6 : 0, geo.size.width * CGFloat(ratio)))
+                        }
                     }
+                    .frame(height: 6)
                 }
-                .frame(height: 6)
 
                 if let error = store.lastError, store.source == nil {
                     Text(error)
@@ -235,10 +243,10 @@ struct GameFilesView: View {
 
                 Button(action: startImport) {
                     HStack(spacing: 8) {
-                        Image(systemName: "arrow.down.circle.fill")
+                        Image(systemName: store.isExternalMode ? "bolt.shield.fill" : "arrow.down.circle.fill")
                             .font(.system(size: 14, weight: .black))
                         VStack(alignment: .leading, spacing: 0) {
-                            Text("IMPORTER LA SÉLECTION")
+                            Text(store.isExternalMode ? "VÉRIFIER & SHADERS" : "IMPORTER LA SÉLECTION")
                                 .font(.system(size: 13.5, weight: .black, design: .rounded))
                                 .tracking(0.5)
                                 .lineLimit(1)
@@ -284,7 +292,10 @@ struct GameFilesView: View {
 
     private var spaceLine: String {
         guard store.source != nil else {
-            return "La place libre de l'iPhone est vérifiée dès qu'une source est choisie."
+            return "Choisissez le dossier du jeu sur le disque externe : rien n'est copié dans l'app."
+        }
+        if store.isExternalMode {
+            return "Lecture directe sur le disque : 0 octet copié dans l'app. Le disque doit rester branché pendant la session."
         }
         if store.requiredAdditionalBytes == 0 {
             return "Tous les fichiers cochés sont déjà installés."
@@ -299,7 +310,17 @@ struct GameFilesView: View {
         guard store.source != nil else { return "choisissez d'abord une source" }
         let count = store.selectedMatches.count
         if count == 0 { return "aucun groupe coché" }
+        if store.isExternalMode {
+            return "lecture directe • \(count) fichier(s) • \(Format.bytes(store.selectedBytes))"
+        }
         return "\(count) fichier(s) • \(Format.bytes(store.selectedBytes))"
+    }
+
+    private func sourceInfoLine(_ source: SourceState) -> String {
+        if source.kind == .zip {
+            return "ZIP • \(source.matchedFileCount) fichiers du jeu reconnus • \(Format.bytes(source.totalMatchedBytes))"
+        }
+        return "Dossier sur disque • \(source.matchedFileCount) fichiers du jeu reconnus • \(Format.bytes(source.totalMatchedBytes)) • rien n'est copié"
     }
 
     @ViewBuilder
@@ -413,7 +434,7 @@ struct GameFilesView: View {
             }
             helpLine("1", "Touchez « Choisir un ZIP ou un dossier » à gauche.")
             helpLine("2", "L'app liste les fichiers du jeu trouvés dans la source (catalogue complet : monde, audio, scénario, cinématiques, navigation, animations, packs, décor, mini-jeux, BVH4, fichiers Xbox/PC).")
-            helpLine("3", "Cochez ce que vous voulez garder : la place libre de l'iPhone est contrôlée en direct, puis l'import écrit uniquement la sélection et recompile les shaders Metal.")
+            helpLine("3", "Dossier sur disque externe : l'app lit le jeu sur place (aucune copie) puis recompile les shaders Metal. ZIP : elle importe la sélection dans l'app.")
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -529,7 +550,9 @@ struct GameFilesView: View {
                         Image(systemName: store.status == .ready ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(store.status == .ready ? Palette.ok : Palette.warn)
-                        Text("Installé : \(store.files.count) archives • \(Format.bytes(store.presentBytes))")
+                        Text(store.isExternalMode
+                             ? "Sur le disque : \(store.files.count) archives • \(Format.bytes(store.presentBytes))"
+                             : "Installé : \(store.files.count) archives • \(Format.bytes(store.presentBytes))")
                             .font(.system(size: 9.5, weight: .bold, design: .rounded))
                             .foregroundStyle(Palette.text)
                             .lineLimit(1)
@@ -539,13 +562,15 @@ struct GameFilesView: View {
                             store.refresh()
                             Haptics.tap()
                         }
-                        tinyButton("SHA-256", tint: Palette.cyan) {
-                            store.deepVerify()
-                            Haptics.select()
-                        }
-                        tinyButton("Retirer", tint: Palette.bad) {
-                            store.wipeInstalledData()
-                            Haptics.select()
+                        if !store.isExternalMode {
+                            tinyButton("SHA-256", tint: Palette.cyan) {
+                                store.deepVerify()
+                                Haptics.select()
+                            }
+                            tinyButton("Retirer", tint: Palette.bad) {
+                                store.wipeInstalledData()
+                                Haptics.select()
+                            }
                         }
                     }
                 }
@@ -589,7 +614,7 @@ struct GameFilesView: View {
         return Card(padding: 10, accent: progressColor(p)) {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 6) {
-                    SectionTitle(text: "Import du jeu")
+                    SectionTitle(text: store.isExternalMode ? "Jeu sur disque externe" : "Import du jeu")
                     Spacer(minLength: 0)
                     StatusPill(text: progressPill(p), color: progressColor(p), icon: progressIcon(p))
                 }
@@ -724,7 +749,9 @@ struct GameFilesView: View {
     }
 
     private func stepRow(_ p: InstallProgress) -> some View {
-        let labels = ["Fichiers", "Manifeste", "Shaders", "Prêt"]
+        let labels = store.isExternalMode
+            ? ["Contrôle", "Shaders", "Prêt"]
+            : ["Fichiers", "Manifeste", "Shaders", "Prêt"]
         let active = activeStep(p)
         return HStack(spacing: 4) {
             ForEach(0..<labels.count, id: \.self) { index in
@@ -756,6 +783,13 @@ struct GameFilesView: View {
     }
 
     private func activeStep(_ p: InstallProgress) -> Int {
+        if store.isExternalMode {
+            switch p.stage {
+            case .shaders: return 1
+            case .done:    return 2
+            default:       return 0
+            }
+        }
         switch p.stage {
         case .validating: return 1
         case .shaders:    return 2
@@ -815,7 +849,7 @@ struct GameFilesView: View {
 
                 if let source = store.source {
                     InfoTile(title: "Source",
-                             value: "\(source.kind.label) • \(source.name)",
+                             value: source.kind == .zip ? "ZIP • \(source.name)" : "Disque • \(source.name)",
                              tint: Palette.cyan)
                 } else if let saved = store.zipSource {
                     InfoTile(title: "Source mémorisée", value: saved.name, tint: Palette.cyan)
@@ -833,10 +867,10 @@ struct GameFilesView: View {
                 }
 
                 HStack(spacing: 5) {
-                    InfoTile(title: "Libre",
+                    InfoTile(title: store.isExternalMode ? "Disque libre" : "Libre",
                              value: Format.bytes(store.freeBytes),
                              tint: Palette.ok)
-                    InfoTile(title: "Installé",
+                    InfoTile(title: store.isExternalMode ? "Sur disque" : "Installé",
                              value: store.status == .ready ? Format.bytes(store.presentBytes) : store.status.label,
                              tint: store.status == .ready ? Palette.ok : Palette.warn)
                 }
@@ -846,7 +880,9 @@ struct GameFilesView: View {
                     resultActions
                 } else {
                     Spacer(minLength: 0)
-                    Text("Vous pouvez quitter cet écran ou verrouiller l'iPhone : l'import reprendra au fichier suivant.")
+                    Text(store.isExternalMode
+                         ? "Le disque reste la source du jeu : rien n'est copié. Ne le débranchez pas pendant la session."
+                         : "Vous pouvez quitter cet écran ou verrouiller l'iPhone : l'import reprendra au fichier suivant.")
                         .font(.system(size: 9, weight: .medium))
                         .foregroundStyle(Palette.textFaint)
                         .lineLimit(3)

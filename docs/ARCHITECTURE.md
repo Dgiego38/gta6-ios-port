@@ -1,6 +1,6 @@
 # Architecture & chemin technique
 
-## 1. Où on en est (V1.3 — itération 4)
+## 1. Où on en est (V1.4 — itération 5)
 
 ```
 iPhone (paysage verrouillé, même avec le verrou de rotation activé)
@@ -86,6 +86,13 @@ Les glyphes sont portés par `PadFamily.glyphs` : un seul point de vérité, uti
   - **MSAA** : 1×/2×/4× selon le preset, désactivé si thermie sérieuse/alerte mémoire, validé par `supportsTextureSampleCount`, pipeline recréé (`rasterSampleCount`).
 - Le renderer s'abonne à `settings.$selectedPresetID` (Combine) et aux notifications système pour réaccorder le rendu sans relancer le jeu.
 
+### Lecture directe sur disque externe (V1.4)
+
+- **Source externe** : l'utilisateur branche un disque USB-C à l'iPhone, ouvre **Jeu & fichiers** → **Choisir le dossier du jeu**, et sélectionne le dossier `game` dans **Fichiers** (ou son parent contenant `game/`). `GameDataStore.stageSource(url:)` garde un **jeton security-scoped** (`activateExternalScope`) pendant toute la session : les archives restent sur le disque, **rien n'est copié** dans `Documents/GameData`.
+- **Contrôle de compatibilité** : `refreshExternal()` vérifie pour chaque fichier du catalogue trouvé la présence + la taille sur le disque, et exige le groupe **Monde & moteur** complet pour passer à **PRÊT**. Les groupes absents sont affichés grisés. Le manifeste affiché est synthétisé (`preset: "external"`), aucun fichier de manifeste n'est écrit.
+- **VÉRIFIER & SHADERS** : `startExternalRun(state:picked:)` contrôle les fichiers sélectionnés puis lance `ShaderForge.compile` avec le `shaders.rpf` du disque (lecture directe). Échec clair si le disque est débranché ou si un fichier a changé de taille.
+- **Honnêteté** : cette étape identifie et vérifie le jeu Xbox complet, précompile les shaders Metal du runtime et donne les menus, mais n'exécute pas `game_scarlett_master.exe` (Xbox/Windows/D3D12). Le mode ZIP (import sélectif) reste disponible.
+
 ### Catalogue, import sélectif et « recompilation des shaders pour iPhone »
 
 - **`tools/make_catalog.py`** scanne tout le dossier `game` (règles de `pack_game_data.py`) et écrit `ios/GTA6Port/Resources/game_catalog.json` (embarqué dans l'app) : 111 fichiers de base, 224 Go décimaux, répartis en 11 groupes — `core` (Monde & moteur, verrouillé), `audio`, `story`, `movies`, `navmeshes`, `anim`, `packs`, `restofworld`, `minigames`, `bvh`, `platform` (fichiers Xbox/PC). Chaque fichier porte son chemin d'installation, sa taille d'origine et d'éventuels alias (ex. `audio_lite.rpf` préféré pour `audio.rpf`).
@@ -168,22 +175,28 @@ Launcher, manettes + glyphes, tactile, vérification des fichiers, bootstrap Met
 - **« Recompiler les shaders pour iPhone »** : `ShaderForge` compile la bibliothèque Metal sur l'appareil, pipelines MSAA 1×/2×/4×, `MTLBinaryArchive` + rapport.
 - **Audio encore réduit** : dialogues des piétons retirés → `audio_lite.rpf` = **1 906 539 008 octets (1,78 Go Windows / 1,91 Go décimaux)** ; preset **`iphone`** = **73,72 Go Windows / 79,16 Go décimaux**.
 
-### Itération 4 — Catalogue complet, import sélectif, ZIP fourni, menus refaits (cette version, V1.3)
+### Itération 4 — Catalogue complet, import sélectif, ZIP fourni, menus refaits (livrée, V1.3)
 - **`game_catalog.json` embarqué** : les 111 fichiers de base du dossier `game` identifiés et groupés (Monde & moteur, Audio, Scénario, Cinématiques, Navigation, Animations, Packs, Décor, Mini-jeux, BVH4, Xbox/PC).
 - **Import sélectif depuis un ZIP ou un dossier** : source choisie dans Fichiers, groupes cochés, taille réelle depuis la source, **espace libre de l'iPhone vérifié** (+ marge), import en flux de la seule sélection, reprise, annulation, manifeste puis shaders iPhone.
 - **ZIP tout prêt fourni** : `tools/make_zip.py` produit `D:\gta6-ios\GTA6iOSPort-GameData.zip` (stocké ZIP64) — plus besoin de zipper `pack\GameData` soi-même.
 - **Navigation & menus refaits** : pile de routes au lieu de feuilles modales, bouton **‹ RETOUR** partout, **B / Échap** = retour, **Quitter vers le menu principal** depuis la pause sans quitter l'app, thème vitré et accents par section (Launcher, Jeu & fichiers, Réglages, À propos).
 
-### Itération 5 — Premiers assets réels dans Metal
+### Itération 5 — Jeu lu sur disque externe (cette version, V1.4)
+- **Lecture directe** : le dossier `game` complet est choisi dans Fichiers sur un disque USB-C ; l'app garde le marque-page security-scoped et lit le jeu **sur place** (aucune copie, 0 octet dans `Documents/GameData`).
+- **Compatibilité** : `refreshExternal()` vérifie les 111 fichiers du catalogue (présence + taille) et exige Monde & moteur pour PRÊT ; groupes absents affichés grisés.
+- **VÉRIFIER & SHADERS** : contrôle des fichiers sélectionnés puis `ShaderForge` sur le `shaders.rpf` du disque ; message clair si le disque est retiré.
+- **Menus conservés** : launcher, Jeu & fichiers, Réglages, À propos, pause et retour fiable ; le mode ZIP (import sélectif) reste disponible.
+
+### Itération 6 — Premiers assets réels dans Metal
 - Convertisseur des premiers formats RAGE rencontrés (mesh + textures) vers un format intermédiaire (glTF/GLB ou binaire maison + KTX2/PNG).
 - `SceneRenderer` charge un quartier (géométrie + textures + matériaux) à la place de la ville procédurale, avec caméra libre.
 - Streaming depuis le dossier `GameData` : on ne lit que ce qui est devant la caméra.
 
-### Itération 6 — Monde & gameplay
+### Itération 7 — Monde & gameplay
 - Streaming de cellules, collisions, véhicules (physique simple), PNJ/trafic avec densité pilotée par le preset.
 - HUD, missions, sauvegardes locales.
 
-### Itération 7 — Réduction plus profonde (optionnelle)
+### Itération 8 — Réduction plus profonde (optionnelle)
 - `levels.rpf` (~71 Go) : LOD/textures adaptées au téléphone, cinématiques `movies.rpf` partielles — pour gagner encore de l'espace.
 - `under100` avec scénario/animations (actuellement 98,53 Go Windows / 105,80 Go décimaux).
 

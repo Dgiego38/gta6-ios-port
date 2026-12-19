@@ -198,9 +198,12 @@ struct LauncherView: View {
 
     private var primaryTitle: String {
         if store.status == .ready { return "JOUER" }
-        if store.install.isBusy { return "IMPORT EN COURS" }
+        if store.install.isBusy { return store.isExternalMode ? "CONTRÔLE EN COURS" : "IMPORT EN COURS" }
+        if store.isExternalMode {
+            return "OUVRIR LE JEU"
+        }
         if case .incomplete = store.status { return "RÉPARER L'INSTALLATION" }
-        return "IMPORTER LE JEU"
+        return "CHOISIR LE JEU"
     }
 
     private var primarySubtitle: String {
@@ -212,14 +215,17 @@ struct LauncherView: View {
             return "\(Int(store.install.fraction * 100)) % • \(store.install.title)"
         }
         if let source = store.source {
-            return "\(source.name) • choisir ce qu'on garde et vérifier la place"
+            return source.kind == .folder
+                ? "Disque externe • \(source.matchedFileCount) fichiers • lecture directe"
+                : "\(source.name) • choisir ce qu'on garde et vérifier la place"
         }
-        return "Choisir un ZIP ou un dossier, puis ce qu'on garde"
+        return "Brancher le disque, choisir le dossier du jeu dans Fichiers"
     }
 
     private var primaryIcon: String {
         if store.status == .ready { return "play.fill" }
         if store.install.isBusy { return "arrow.down.circle.fill" }
+        if store.isExternalMode { return "externaldrive.fill" }
         return "square.and.arrow.down.fill"
     }
 
@@ -345,18 +351,25 @@ struct LauncherView: View {
         }
         switch store.status {
         case .ready:
+            if store.isExternalMode {
+                return "Disque • \(Format.bytes(store.presentBytes)) • shaders \(store.shadersCurrent ? "OK" : "à compiler")"
+            }
             return "Installé • \(Format.bytes(store.presentBytes)) • shaders \(store.shadersCurrent ? "OK" : "à compiler")"
         case .noManifest:
             if let source = store.source {
                 return "Source prête : \(source.name) (\(source.matchedFileCount) fichiers reconnus)"
             }
-            return "Choisir un ZIP ou un dossier du jeu dans Fichiers"
+            return "Choisir le dossier du jeu (disque externe) ou un ZIP dans Fichiers"
         case .incomplete(let missing, _):
-            return "\(missing) archive(s) manquante(s) — réimporter"
+            return store.isExternalMode
+                ? "\(missing) fichier(s) manquant(s) sur le disque — rebrancher / revérifier"
+                : "\(missing) archive(s) manquante(s) — réimporter"
         case .verifying:
             return "Vérification SHA-256 en cours…"
         case .corrupt:
-            return "Manifeste illisible ou archive corrompue"
+            return store.isExternalMode
+                ? "Fichiers du disque illisibles — rebrancher le disque"
+                : "Manifeste illisible ou archive corrompue"
         case .unknown:
             return "État inconnu — toucher pour vérifier"
         }
