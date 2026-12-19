@@ -3,10 +3,10 @@ import SwiftUI
 /// Réglages pleine page en paysage, inspirés du panneau « gear » du portage
 /// GTA V iOS : barre latérale de catégories + panneau détaillé, sans défilement.
 struct SettingsView: View {
+    @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var store: GameDataStore
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var controllers: ControllerManager
-    @Environment(\.dismiss) private var dismiss
 
     enum Category: String, CaseIterable, Identifiable {
         case graphics, touch, controller, feedback
@@ -58,7 +58,11 @@ struct SettingsView: View {
         MenuScaffold(title: "Réglages",
                      subtitle: "Presets par puce • tactile • manette • HUD — \(chip.chipLabel)",
                      accent: Palette.gold,
-                     onClose: { dismiss() }) {
+                     backTitle: app.isGameMounted ? "RETOUR À LA PAUSE" : "MENU PRINCIPAL",
+                     onBack: {
+                         Haptics.tap()
+                         app.goBack()
+                     }) {
             GeometryReader { geo in
                 let sidebarWidth: CGFloat = geo.size.width < 660 ? 160 : 178
                 HStack(alignment: .top, spacing: 10) {

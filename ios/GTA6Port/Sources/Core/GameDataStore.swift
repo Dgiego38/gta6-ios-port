@@ -2,7 +2,7 @@ import Foundation
 import Combine
 import CryptoKit
 
-// MARK: - Modèles du manifeste (produit par tools/pack_game_data.py)
+// MARK: - Modèles du manifeste (produit par tools/pack_game_data.py ou l'app)
 
 struct GameManifest: Codable {
     struct Target: Codable {
@@ -60,16 +60,48 @@ enum InstallStatus: Equatable {
     }
 }
 
-// MARK: - Import du ZIP du jeu
+// MARK: - Source (dossier ou ZIP) et import sélectif
 
-/// Source ZIP choisie dans l'app Fichiers, mémorisée par marque-page
-/// security-scoped (survit aux relances) + nom/taille pour l'affichage.
+enum SourceKind: String, Codable {
+    case zip
+    case folder
+
+    var label: String { self == .zip ? "ZIP" : "Dossier" }
+    var icon: String { self == .zip ? "doc.zipper" : "folder.fill" }
+}
+
+/// Source choisie dans Fichiers, mémorisée par marque-page security-scoped
+/// (survit aux relances) + nom/taille pour l'affichage. Le nom `ZipSource`
+/// est conservé pour relire les marque-pages déjà enregistrés.
 struct ZipSource: Codable, Equatable {
     var name: String
     var byteSize: Int64
     var path: String
     var bookmark: Data
     var savedAt: String
+    var kind: String?
+
+    var sourceKind: SourceKind { SourceKind(rawValue: kind ?? "zip") ?? .zip }
+}
+
+/// Fichier du catalogue trouvé dans la source choisie.
+struct SourceMatch: Equatable {
+    let installPath: String
+    let sourcePath: String
+    let size: Int64
+    let alias: Bool
+}
+
+/// Résultat de l'inspection d'un dossier ou d'un ZIP : quels fichiers du
+/// catalogue sont présents, sous quel nom et avec quelle taille réelle.
+struct SourceState: Equatable {
+    let kind: SourceKind
+    let name: String
+    let path: String
+    let matches: [String: SourceMatch]
+    let matchedGroups: Set<String>
+    let totalMatchedBytes: Int64
+    let matchedFileCount: Int
 }
 
 enum InstallStage: String, Equatable {
@@ -110,8 +142,8 @@ struct InstallProgress: Equatable {
     var title: String {
         switch stage {
         case .idle:       return "Prêt à importer"
-        case .scanning:   return "Analyse du ZIP…"
-        case .extracting: return "Décompression \(fileIndex)/\(max(1, fileCount))"
+        case .scanning:   return "Analyse de la source…"
+        case .extracting: return "Import \(fileIndex)/\(max(1, fileCount))"
         case .shaders:    return "Recompilation des shaders pour iPhone"
         case .validating: return "Vérification des fichiers…"
         case .done:       return "Installation terminée"
@@ -125,8 +157,13 @@ struct InstallProgress: Equatable {
 
 /// Gère `Documents/GameData` : lecture du manifeste, contrôle de présence et
 /// de taille de chaque archive, vérification SHA-256 optionnelle, et import
-/// direct d'un ZIP choisi dans Fichiers (décompression en flux + recompilation
-/// des shaders Metal pour l'iPhone).
+/// sélectif depuis un dossier ou un ZIP choisi dans Fichiers.
+///
+/// L'utilisateur choisit d'abord la source (dossier du jeu ou ZIP), voit ce
+/// que l'app a identifié (catalogue complet `game_catalog.json`), coche ce
+/// qu'il veut garder, l'app vérifie l'espace libre de l'iPhone puis n'importe
+/// que la sélection (copie en flux depuis le dossier ou extraction en flux
+/// depuis le ZIP), écrit le manifeste et recompile les shaders Metal.
 final class GameDataStore: ObservableObject {
 
     static let folderName = "GameData"
@@ -141,12 +178,21 @@ final class GameDataStore: ObservableObject {
     @Published private(set) var expectedBytes: Int64 = 0
     @Published private(set) var missingPaths: [String] = []
 
-    /// ZIP source mémorisé (marque-page security-scoped).
+    /// Source mémorisée (marque-page security-scoped).
     @Published private(set) var zipSource: ZipSource?
+    /// Source inspectée (dossier ou ZIP) prête pour le choix des groupes.
+    @Published private(set) var source: SourceState?
+    /// Groupes du catalogue cochés pour le prochain import.
+    @Published private(set) var selection: Set<String> = ["core"]
+    /// Espace libre (octets) sur le volume de Documents.
+    @Published private(set) var freeBytes: Int64 = 0
     /// Avancement de l'import en cours / dernier import.
     @Published private(set) var install = InstallProgress()
     /// Dernier rapport de recompilation des shaders (relu du cache disque).
     @Published private(set) var shaderReport: ShaderCompileReport?
+
+    /// Catalogue complet des fichiers du jeu (embarqué).
+    let catalog = GameCatalog.shared
 
     private var verifyTask: Task<Void, Never>?
     private var importTask: Task<Void, Never>?
@@ -154,6 +200,7 @@ final class GameDataStore: ObservableObject {
 
     private enum Keys {
         static let zipSource = "gta6.zipSource"
+        static let selection = "gta6.selection"
     }
 
     var documentsURL: URL {
@@ -177,6 +224,7 @@ final class GameDataStore: ObservableObject {
         createFolders()
         loadZipSource()
         shaderReport = ShaderForge.loadReport()
+        refreshFreeSpace()
     }
 
     // MARK: Dossiers
@@ -190,12 +238,17 @@ final class GameDataStore: ObservableObject {
         }
     }
 
+    func refreshFreeSpace() {
+        freeBytes = ZipArchive.availableCapacity(at: gameDataURL)
+    }
+
     // MARK: Contrôle
 
     /// Relit le manifeste et vérifie présence + taille de chaque fichier.
     /// Ne hache rien : instantané même sur 80 Go.
     func refresh() {
         lastCheck = Date()
+        refreshFreeSpace()
 
         guard FileManager.default.fileExists(atPath: manifestURL.path) else {
             manifest = nil
@@ -251,17 +304,22 @@ final class GameDataStore: ObservableObject {
         }
     }
 
-    /// Vérification profonde : recalcule le SHA-256 de chaque archive.
-    /// Opération lente (lecture intégrale) → à lancer manuellement.
+    /// Vérification profonde : recalcule le SHA-256 de chaque archive qui a
+    /// une empreinte dans le manifeste. Opération lente → à lancer à la demande.
     func deepVerify() {
         verifyTask?.cancel()
         guard let manifest, !manifest.files.isEmpty else {
             status = .noManifest
             return
         }
+        let entries = manifest.files.filter { $0.sha256 != nil }
+        guard !entries.isEmpty else {
+            lastError = "Aucune empreinte SHA-256 dans ce manifeste (import personnalisé) : utilisez « Vérifier » (présence + taille)."
+            refresh()
+            return
+        }
         status = .verifying(progress: 0)
         let base = gameDataURL
-        let entries = manifest.files
 
         verifyTask = Task.detached(priority: .utility) { [weak self] in
             var mismatches: [String] = []
@@ -303,126 +361,396 @@ final class GameDataStore: ObservableObject {
         refresh()
     }
 
-    // MARK: Marque-page du ZIP source
+    // MARK: Marque-page de la source
 
     private func loadZipSource() {
         guard let data = defaults.data(forKey: Keys.zipSource),
-              let source = try? JSONDecoder().decode(ZipSource.self, from: data) else {
+              let saved = try? JSONDecoder().decode(ZipSource.self, from: data) else {
             zipSource = nil
             return
         }
-        zipSource = source
+        zipSource = saved
     }
 
     /// Résout le marque-page mémorisé en URL utilisable (security-scoped).
     func resolveZipSourceURL() -> URL? {
-        guard let source = zipSource else { return nil }
+        guard let saved = zipSource else { return nil }
         var stale = false
-        return try? URL(resolvingBookmarkData: source.bookmark,
+        return try? URL(resolvingBookmarkData: saved.bookmark,
                         options: [.withoutUI],
                         relativeTo: nil,
                         bookmarkDataIsStale: &stale)
     }
 
-    /// Oublie le ZIP source mémorisé (les fichiers déjà extraits restent).
+    /// Oublie la source mémorisée (les fichiers déjà installés restent).
     func forgetZipSource() {
+        guard !install.isBusy else { return }
         defaults.removeObject(forKey: Keys.zipSource)
+        defaults.removeObject(forKey: Keys.selection)
         zipSource = nil
+        source = nil
+        selection = ["core"]
+        lastError = nil
     }
 
-    // MARK: Import direct du ZIP (Fichiers → GameData + shaders iPhone)
+    private func saveSelection() {
+        defaults.set(Array(selection), forKey: Keys.selection)
+    }
 
-    /// Démarre (ou reprend) l'installation depuis un ZIP choisi dans Fichiers.
-    /// Le ZIP n'est pas copié : il est lu en flux (stored/deflate, ZIP64),
-    /// décompressé directement dans `Documents/GameData` (manifeste en
-    /// dernier), vérifié, puis les shaders Metal sont recompilés pour l'iPhone.
-    func startImport(from url: URL) {
+    // MARK: Inspection de la source (dossier ou ZIP)
+
+    /// Recharge la source mémorisée (marque-page) au lancement / à l'ouverture
+    /// de l'écran, pour retrouver la sélection et permettre « Reprendre ».
+    func restoreSourceIfNeeded() {
+        guard source == nil, !install.isBusy, let url = resolveZipSourceURL() else { return }
+        stageSource(url: url, restoreSavedSelection: true)
+    }
+
+    /// Inspecte un dossier ou un ZIP choisi dans Fichiers : identifie les
+    /// fichiers du catalogue présents, mémorise le chemin et prépare la
+    /// sélection par défaut selon l'espace libre.
+    func stageSource(url: URL, restoreSavedSelection: Bool = false) {
         guard !install.isBusy else { return }
-        verifyTask?.cancel()
-        verifyTask = nil
         lastError = nil
-
         let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
 
-        // Mémorise le chemin (marque-page security-scoped) dès la sélection.
+        let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
+        let kind: SourceKind = isDirectory ? .folder : .zip
+
+        var found: [String: SourceMatch] = [:]
+        do {
+            if isDirectory {
+                // Le dossier choisi peut être la racine du jeu ou contenir un
+                // unique sous-dossier « game » (arborescence PC d'origine).
+                var bases: [(URL, String)] = [(url, "")]
+                let nested = url.appendingPathComponent("game", isDirectory: true)
+                var nestedIsDir: ObjCBool = false
+                if FileManager.default.fileExists(atPath: nested.path, isDirectory: &nestedIsDir),
+                   nestedIsDir.boolValue {
+                    bases.append((nested, "game/"))
+                }
+                for group in catalog.groups {
+                    for file in group.files {
+                        let candidates = (file.aliases ?? []) + [file.path]
+                        search: for (base, prefix) in bases {
+                            for candidate in candidates {
+                                let candidateURL = base.appendingPathComponent(candidate)
+                                guard let size = Self.fileSize(candidateURL) else { continue }
+                                found[file.path] = SourceMatch(installPath: file.path,
+                                                               sourcePath: prefix + candidate,
+                                                               size: size,
+                                                               alias: candidate != file.path)
+                                break search
+                            }
+                        }
+                    }
+                }
+            } else {
+                let archive = try ZipArchive(url: url)
+                let plan = try archive.makePlan(requireGamePackage: false)
+                var byPath: [String: PlannedEntry] = [:]
+                for item in plan {
+                    byPath[item.relativePath.lowercased()] = item
+                }
+                for group in catalog.groups {
+                    for file in group.files {
+                        let candidates = (file.aliases ?? []) + [file.path]
+                        for candidate in candidates {
+                            guard let planned = byPath[candidate.lowercased()] else { continue }
+                            found[file.path] = SourceMatch(installPath: file.path,
+                                                           sourcePath: planned.relativePath,
+                                                           size: planned.size,
+                                                           alias: candidate != file.path)
+                            break
+                        }
+                    }
+                }
+            }
+        } catch {
+            lastError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            return
+        }
+
+        guard !found.isEmpty else {
+            lastError = "Aucun fichier du jeu reconnu dans « \(url.lastPathComponent) ». Choisissez le dossier du jeu ou un ZIP qui contient les archives .rpf."
+            return
+        }
+
         if let bookmark = try? url.bookmarkData(options: .minimalBookmark,
                                                 includingResourceValuesForKeys: nil,
                                                 relativeTo: nil) {
-            let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
-            let size = (attrs?[.size] as? NSNumber)?.int64Value ?? 0
-            let source = ZipSource(name: url.lastPathComponent,
-                                   byteSize: size,
-                                   path: url.path,
-                                   bookmark: bookmark,
-                                   savedAt: ISO8601DateFormatter().string(from: Date()))
-            zipSource = source
-            if let data = try? JSONEncoder().encode(source) {
+            let size: Int64 = isDirectory ? 0 : (Self.fileSize(url) ?? 0)
+            let saved = ZipSource(name: url.lastPathComponent,
+                                  byteSize: size,
+                                  path: url.path,
+                                  bookmark: bookmark,
+                                  savedAt: ISO8601DateFormatter().string(from: Date()),
+                                  kind: kind.rawValue)
+            zipSource = saved
+            if let data = try? JSONEncoder().encode(saved) {
                 defaults.set(data, forKey: Keys.zipSource)
             }
         }
 
-        install = InstallProgress(stage: .scanning, message: "Lecture du ZIP : \(url.lastPathComponent)…")
+        let matchedGroups = Set(catalog.groups.filter { group in
+            group.files.contains { found[$0.path] != nil }
+        }.map { $0.id })
+
+        let state = SourceState(kind: kind,
+                                name: url.lastPathComponent,
+                                path: url.path,
+                                matches: found,
+                                matchedGroups: matchedGroups,
+                                totalMatchedBytes: found.values.reduce(Int64(0)) { $0 + $1.size },
+                                matchedFileCount: found.count)
+        source = state
+        install = InstallProgress()
+        lastError = nil
+        refreshFreeSpace()
+        lastError = nil
+
+        if restoreSavedSelection, let saved = defaults.stringArray(forKey: Keys.selection) {
+            let valid = Set(saved).intersection(matchedGroups).union(["core"])
+            selection = valid
+        } else {
+            autoSelect()
+        }
+    }
+
+    // MARK: Sélection (ce que l'utilisateur veut garder)
+
+    func matches(for group: CatalogGroup, in state: SourceState? = nil) -> [SourceMatch] {
+        guard let state = state ?? source else { return [] }
+        return group.files.compactMap { state.matches[$0.path] }
+    }
+
+    func groupSize(_ group: CatalogGroup, in state: SourceState? = nil) -> Int64 {
+        matches(for: group, in: state).reduce(Int64(0)) { $0 + $1.size }
+    }
+
+    func groupSize(_ id: String, in state: SourceState? = nil) -> Int64 {
+        guard let group = catalog.group(id) else { return 0 }
+        return groupSize(group, in: state)
+    }
+
+    func isGroupAvailable(_ id: String) -> Bool {
+        source?.matchedGroups.contains(id) ?? false
+    }
+
+    func isGroupSelected(_ id: String) -> Bool {
+        id == "core" || selection.contains(id)
+    }
+
+    /// Fichiers de la sélection (le cœur « Monde & moteur » est toujours inclus).
+    var selectedMatches: [SourceMatch] {
+        guard let state = source else { return [] }
+        var result: [SourceMatch] = []
+        var seen = Set<String>()
+        for group in catalog.groups where group.id == "core" || selection.contains(group.id) {
+            for match in matches(for: group, in: state) where seen.insert(match.installPath).inserted {
+                result.append(match)
+            }
+        }
+        return result.sorted { $0.installPath < $1.installPath }
+    }
+
+    var selectedBytes: Int64 {
+        selectedMatches.reduce(Int64(0)) { $0 + $1.size }
+    }
+
+    /// Octets restant à écrire (les fichiers déjà complets sont sautés).
+    var requiredAdditionalBytes: Int64 {
+        Self.additionalBytes(for: selectedMatches, base: gameDataURL)
+    }
+
+    /// Marge de sécurité pour les écritures (manifeste, cache shaders).
+    var selectionMarginBytes: Int64 { 300_000_000 }
+
+    var fitsStorage: Bool {
+        if requiredAdditionalBytes == 0 { return true }
+        // Capacité inconnue (0) : on ne bloque pas, l'écriture échouera
+        // proprement si la place manque réellement.
+        if freeBytes <= 0 { return true }
+        return freeBytes >= requiredAdditionalBytes + selectionMarginBytes
+    }
+
+    var isSelectionReady: Bool {
+        source != nil && selection.contains("core") && !selectedMatches.isEmpty
+    }
+
+    func toggleGroup(_ id: String) {
+        guard id != "core" else { return }
+        if selection.contains(id) {
+            selection.remove(id)
+        } else {
+            selection.insert(id)
+        }
+        saveSelection()
+    }
+
+    /// Sélection par défaut : cœur + tout ce qui tient dans l'espace libre
+    /// (audio d'abord, puis scénario, cinématiques, navigation, etc.).
+    func autoSelect() {
+        guard let state = source else {
+            selection = ["core"]
+            return
+        }
+        refreshFreeSpace()
+        var picked: Set<String> = ["core"]
+        var used = groupSize("core", in: state)
+        let budget = max(0, freeBytes - selectionMarginBytes)
+        for group in catalog.groups where group.id != "core" {
+            guard group.id != "bvh" && group.id != "platform" else { continue }
+            guard state.matchedGroups.contains(group.id) else { continue }
+            let size = groupSize(group, in: state)
+            if size > 0 && used + size <= budget {
+                picked.insert(group.id)
+                used += size
+            }
+        }
+        selection = picked
+        saveSelection()
+    }
+
+    /// Tout ce que la source contient (y compris caches BVH4 / fichiers Xbox).
+    func selectAllAvailable() {
+        guard let state = source else { return }
+        selection = state.matchedGroups.union(["core"])
+        saveSelection()
+    }
+
+    /// Cœur + audio uniquement (si présents dans la source).
+    func selectEssentials() {
+        selection = ["core", "audio"]
+        saveSelection()
+    }
+
+    // MARK: Import de la sélection
+
+    /// Lance (ou reprend) l'import des fichiers cochés depuis la source
+    /// mémorisée : copie en flux depuis un dossier ou extraction en flux depuis
+    /// un ZIP, écriture du manifeste, puis recompilation des shaders iPhone.
+    @discardableResult
+    func beginSelectedImport() -> Bool {
+        guard !install.isBusy else { return false }
+        if source == nil { restoreSourceIfNeeded() }
+        guard let state = source else {
+            lastError = "Choisissez d'abord un dossier ou un ZIP du jeu dans Fichiers."
+            return false
+        }
+        guard selection.contains("core") else {
+            lastError = "Le groupe « Monde & moteur » est indispensable."
+            return false
+        }
+        let picked = selectedMatches
+        guard !picked.isEmpty else {
+            lastError = "Aucun fichier sélectionné n'est présent dans la source."
+            return false
+        }
+        refreshFreeSpace()
+        let remaining = Self.additionalBytes(for: picked, base: gameDataURL)
+        if freeBytes > 0 && remaining > 0 && freeBytes < remaining + selectionMarginBytes {
+            lastError = "Espace insuffisant : il faut \(Format.bytes(remaining + selectionMarginBytes)) libres sur l'iPhone (libre : \(Format.bytes(freeBytes))). Décochez des groupes ou libérez de la place."
+            return false
+        }
+
+        let chosenGroups = catalog.groups.filter { $0.id == "core" || selection.contains($0.id) }
+        let presetDesc = "Sélection personnalisée : " + chosenGroups.map { $0.title }.joined(separator: ", ")
+        let notes = [
+            "Installé depuis \(state.kind == .zip ? "un ZIP" : "un dossier") choisi dans Fichiers : \(state.name).",
+            "Seuls les groupes cochés ont été importés (\(picked.count) fichiers sur \(state.matchedFileCount) reconnus dans la source).",
+            "Contrôle : présence + taille ; SHA-256 seulement si le manifeste fournit des empreintes.",
+            "Les shaders Xbox (DXIL/SC) de shaders.rpf ne sont pas exécutables sur Metal : le portage précompile ses équivalents Metal sur l'iPhone."
+        ]
+        let manifest = GameManifest(schemaVersion: 1,
+                                    generatedAt: ISO8601DateFormatter().string(from: Date()),
+                                    preset: "custom",
+                                    presetDescription: presetDesc,
+                                    sourceRoot: state.name,
+                                    fileCount: picked.count,
+                                    extractedBytes: picked.reduce(Int64(0)) { $0 + $1.size },
+                                    target: nil,
+                                    files: picked.map {
+                                        GameManifest.Entry(path: $0.installPath,
+                                                           size: $0.size,
+                                                           sha256: nil,
+                                                           tier: nil,
+                                                           resumed: nil)
+                                    },
+                                    notes: notes)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let manifestData = try? encoder.encode(manifest) else {
+            lastError = "Impossible de préparer le manifeste."
+            return false
+        }
+
+        lastError = nil
+        verifyTask?.cancel()
+        verifyTask = nil
+        let url = resolveZipSourceURL() ?? URL(fileURLWithPath: state.path)
+        let kind = state.kind
         let base = gameDataURL
+        let manifestURL = base.appendingPathComponent(Self.manifestName)
         let started = Date()
+        let scoped = url.startAccessingSecurityScopedResource()
+
+        install = InstallProgress(stage: .extracting,
+                                  message: "Préparation de l'import (\(picked.count) fichiers, \(Format.bytes(remaining))…)")
 
         importTask = Task.detached(priority: .userInitiated) { [weak self] in
-            defer {
-                if scoped { url.stopAccessingSecurityScopedResource() }
-            }
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
-                let archive = try ZipArchive(url: url)
-                let plan = try archive.makePlan()
-                let total = plan.reduce(Int64(0)) { $0 + $1.size }
-
-                // Reprise : les fichiers déjà complets (même taille) sont sautés.
-                var alreadyComplete: Int64 = 0
-                for item in plan {
-                    let dest = base.appendingPathComponent(item.relativePath)
-                    if Self.fileSize(dest) == item.size {
-                        alreadyComplete += item.size
+                let archive: ZipArchive?
+                var planByPath: [String: PlannedEntry] = [:]
+                if kind == .zip {
+                    let opened = try ZipArchive(url: url)
+                    let plan = try opened.makePlan(requireGamePackage: false)
+                    for item in plan {
+                        planByPath[item.relativePath] = item
                     }
-                }
-                let remaining = max(0, total - alreadyComplete)
-                let margin: Int64 = 256 * 1024 * 1024
-                let free = ZipArchive.availableCapacity(at: base)
-                if free > 0 && free < remaining + margin {
-                    throw ZipError.io("Espace insuffisant : il faut \(Format.bytes(remaining + margin)) libres sur l'iPhone, \(Format.bytes(free)) disponibles.")
+                    archive = opened
+                } else {
+                    archive = nil
                 }
 
+                let total = picked.reduce(Int64(0)) { $0 + $1.size }
+                var doneBase = Self.completedBytes(of: picked, base: base)
                 await self?.updateInstall { p in
                     p.stage = .extracting
-                    p.fileCount = plan.count
+                    p.fileCount = picked.count
                     p.totalBytes = total
-                    p.writtenBytes = alreadyComplete
-                    p.fraction = total > 0 ? Double(alreadyComplete) / Double(total) : 0
-                    p.message = "Décompression directe vers Documents/GameData…"
+                    p.writtenBytes = doneBase
+                    p.fraction = total > 0 ? Double(doneBase) / Double(total) : 0
+                    p.message = kind == .zip
+                        ? "Extraction en flux du ZIP vers Documents/GameData…"
+                        : "Copie en flux du dossier vers Documents/GameData…"
                 }
 
-                var writtenBase = alreadyComplete
-                for (index, item) in plan.enumerated() {
+                for (index, match) in picked.enumerated() {
                     if Task.isCancelled { throw ZipError.cancelled }
-                    let dest = base.appendingPathComponent(item.relativePath)
+                    let dest = base.appendingPathComponent(match.installPath)
                     await self?.updateInstall { p in
                         p.fileIndex = index + 1
-                        p.currentName = item.relativePath
+                        p.currentName = match.installPath
                     }
-                    if Self.fileSize(dest) == item.size {
-                        // Déjà extrait lors d'un import précédent (reprise).
+                    if Self.fileSize(dest) == match.size {
+                        // Déjà importé (reprise) : sauté.
+                        doneBase += match.size
                         await self?.updateInstall { p in
-                            p.writtenBytes = writtenBase
-                            p.fraction = total > 0 ? min(1, Double(writtenBase) / Double(total)) : 0
+                            p.writtenBytes = doneBase
+                            p.fraction = total > 0 ? min(1, Double(doneBase) / Double(total)) : 0
                         }
                         continue
                     }
                     var lastTick = Date.distantPast
-                    try archive.extract(item.entry,
-                                        to: dest,
-                                        isCancelled: { Task.isCancelled },
-                                        progress: { written in
+                    let baseOffset = doneBase
+                    let report: (Int64) -> Void = { written in
                         let now = Date()
-                        if now.timeIntervalSince(lastTick) >= 0.2 || written >= item.size {
+                        if now.timeIntervalSince(lastTick) >= 0.2 || written >= match.size {
                             lastTick = now
-                            let done = writtenBase + written
+                            let done = baseOffset + written
                             let fraction = total > 0 ? min(1, Double(done) / Double(total)) : 0
                             Task { @MainActor [weak self] in
                                 self?.updateInstall { p in
@@ -431,17 +759,35 @@ final class GameDataStore: ObservableObject {
                                 }
                             }
                         }
-                    })
-                    writtenBase += item.size
+                    }
+                    if kind == .zip {
+                        guard let opened = archive, let planned = planByPath[match.sourcePath] else {
+                            throw ZipError.invalid("\(match.sourcePath) introuvable dans le ZIP.")
+                        }
+                        try opened.extract(planned.entry,
+                                           to: dest,
+                                           isCancelled: { Task.isCancelled },
+                                           progress: report)
+                    } else {
+                        try Self.copyFile(from: url.appendingPathComponent(match.sourcePath),
+                                          to: dest,
+                                          expected: match.size,
+                                          isCancelled: { Task.isCancelled },
+                                          progress: report)
+                    }
+                    doneBase += match.size
                 }
 
+                // Manifeste écrit en dernier : GameData n'est « prêt » qu'à la fin.
                 await self?.updateInstall { p in
                     p.stage = .validating
                     p.fraction = 1
                     p.writtenBytes = total
                     p.currentName = ""
-                    p.message = "Contrôle du manifeste et des tailles…"
+                    p.message = "Écriture du manifeste et contrôle des tailles…"
                 }
+                try manifestData.write(to: manifestURL, options: .atomic)
+
                 let filesReady: Bool = await MainActor.run { [weak self] in
                     self?.refresh()
                     return self?.status == .ready
@@ -470,32 +816,33 @@ final class GameDataStore: ObservableObject {
                         guard let self else { return }
                         self.shaderReport = report
                         var done = InstallProgress(stage: .done,
-                                                   fileCount: plan.count,
+                                                   fileCount: picked.count,
                                                    writtenBytes: total,
                                                    totalBytes: total,
                                                    fraction: 1,
                                                    message: report.binaryArchiveWritten
-                                                       ? "ZIP extrait + shaders Metal précompilés (cache binaire écrit)."
-                                                       : "ZIP extrait + shaders Metal précompilés.",
+                                                       ? "Fichiers importés + shaders Metal précompilés (cache binaire écrit)."
+                                                       : "Fichiers importés + shaders Metal précompilés.",
                                                    duration: elapsed,
                                                    shaderReport: report)
                         if !filesReady {
                             done.stage = .failed
-                            done.error = "Fichiers extraits mais manifeste incomplet : relancez l'import."
+                            done.error = "Fichiers copiés mais manifeste incomplet : relancez l'import."
                         }
                         self.install = done
                         self.install.fraction = 1
                         self.lastCheck = Date()
+                        self.refreshFreeSpace()
                     }
                 case .failure(let error):
                     await MainActor.run { [weak self] in
                         guard let self else { return }
                         self.install = InstallProgress(stage: filesReady ? .done : .failed,
-                                                       fileCount: plan.count,
+                                                       fileCount: picked.count,
                                                        writtenBytes: total,
                                                        totalBytes: total,
                                                        fraction: 1,
-                                                       message: "Fichiers extraits. Shaders non recompilés.",
+                                                       message: "Fichiers importés. Shaders non recompilés.",
                                                        error: error.localizedDescription,
                                                        duration: elapsed,
                                                        shaderReport: self.shaderReport)
@@ -512,34 +859,45 @@ final class GameDataStore: ObservableObject {
                                                 writtenBytes: self.install.writtenBytes,
                                                 totalBytes: self.install.totalBytes,
                                                 fraction: self.install.fraction,
-                                                message: "Import interrompu. Relancez-le : les archives déjà extraites sont réutilisées.")
+                                                message: "Import interrompu. Relancez-le : les fichiers déjà complets sont réutilisés.")
                         self.install = p
                     }
                 } else {
                     await self?.failImport(zipError.localizedDescription, elapsed: Date().timeIntervalSince(started))
                 }
             } catch {
-                await self?.failImport("Lecture du ZIP impossible : \(error.localizedDescription)",
+                await self?.failImport("Import impossible : \(error.localizedDescription)",
                                        elapsed: Date().timeIntervalSince(started))
             }
         }
+        return true
     }
 
-    /// Relance l'import depuis le ZIP mémorisé (marque-page). Retourne `false`
-    /// si aucun ZIP n'est mémorisé ou s'il n'est plus résoluble.
+    /// Relance l'import de la sélection mémorisée. Retourne `false` si la
+    /// source n'est plus résoluble.
     @discardableResult
     func resumeImport() -> Bool {
         guard !install.isBusy else { return true }
-        guard let url = resolveZipSourceURL() else {
-            lastError = "ZIP mémorisé introuvable — choisissez-le à nouveau dans Fichiers."
+        if source == nil { restoreSourceIfNeeded() }
+        guard source != nil else {
+            if lastError == nil {
+                lastError = "Source introuvable — choisissez à nouveau le dossier ou le ZIP dans Fichiers."
+            }
             return false
         }
-        startImport(from: url)
-        return true
+        return beginSelectedImport()
     }
 
     func cancelImport() {
         importTask?.cancel()
+    }
+
+    /// Abandonne la source en attente (sans toucher aux fichiers installés).
+    func cancelSource() {
+        guard !install.isBusy else { return }
+        source = nil
+        install = InstallProgress()
+        lastError = nil
     }
 
     private func failImport(_ message: String, elapsed: Double) async {
@@ -583,23 +941,61 @@ final class GameDataStore: ObservableObject {
         install = copy
     }
 
-    // MARK: Import d'un manifeste seul (secours)
+    // MARK: Copie en flux (source dossier)
 
-    /// Copie un manifeste choisi via le sélecteur de fichiers (iCloud, AirDrop…).
-    func importManifest(from url: URL) {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+    static func copyFile(from source: URL,
+                         to destination: URL,
+                         expected: Int64?,
+                         isCancelled: () -> Bool,
+                         progress: (Int64) -> Void) throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if fm.fileExists(atPath: destination.path) {
+            try fm.removeItem(at: destination)
+        }
+        guard fm.createFile(atPath: destination.path, contents: nil, attributes: nil) else {
+            throw ZipError.io("Impossible de créer \(destination.lastPathComponent) (espace disque ?)")
+        }
+        let input = try FileHandle(forReadingFrom: source)
+        defer { try? input.close() }
+        let output = try FileHandle(forWritingTo: destination)
+        var written: Int64 = 0
         do {
-            createFolders()
-            let data = try Data(contentsOf: url)
-            _ = try JSONDecoder().decode(GameManifest.self, from: data)
-            if FileManager.default.fileExists(atPath: manifestURL.path) {
-                try FileManager.default.removeItem(at: manifestURL)
+            while true {
+                if isCancelled() { throw ZipError.cancelled }
+                let chunk = try input.read(upToCount: 8 * 1024 * 1024) ?? Data()
+                if chunk.isEmpty { break }
+                try output.write(contentsOf: chunk)
+                written += Int64(chunk.count)
+                progress(written)
             }
-            try data.write(to: manifestURL, options: .atomic)
-            refresh()
+            try output.close()
         } catch {
-            lastError = "Import impossible : \(error.localizedDescription)"
+            try? output.close()
+            try? fm.removeItem(at: destination)
+            throw error
+        }
+        if let expected, written != expected {
+            try? fm.removeItem(at: destination)
+            throw ZipError.io("Copie incomplète de \(source.lastPathComponent) (\(written) / \(expected) octets).")
+        }
+    }
+
+    // MARK: Aide import / tailles
+
+    static func additionalBytes(for matches: [SourceMatch], base: URL) -> Int64 {
+        matches.reduce(Int64(0)) { partial, match in
+            let dest = base.appendingPathComponent(match.installPath)
+            if Self.fileSize(dest) == match.size { return partial }
+            return partial + match.size
+        }
+    }
+
+    static func completedBytes(of matches: [SourceMatch], base: URL) -> Int64 {
+        matches.reduce(Int64(0)) { partial, match in
+            let dest = base.appendingPathComponent(match.installPath)
+            if Self.fileSize(dest) == match.size { return partial + match.size }
+            return partial
         }
     }
 

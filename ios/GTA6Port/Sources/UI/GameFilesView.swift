@@ -1,315 +1,613 @@
 import SwiftUI
 
-/// Écran « ZIP & fichiers du jeu » : flow classique d'import d'un portage.
-/// On choisit le ZIP du jeu dans l'app Fichiers → l'app mémorise le chemin
-/// (marque-page security-scoped), décompresse directement dans
-/// `Documents/GameData`, vérifie les fichiers puis recompile les shaders
-/// Metal pour la puce de l'iPhone. Aucun transfert réseau, aucun défilement.
+/// Écran « Jeu & fichiers » : flow de portage classique.
+/// 1) On choisit dans Fichiers un ZIP ou un dossier contenant le jeu ; l'app
+///    identifie chaque fichier via le catalogue complet (tous les fichiers de
+///    base, groupés) sans rien extraire.
+/// 2) L'utilisateur coche ce qu'il veut garder ; l'app calcule la taille réelle
+///    depuis la source et vérifie l'espace libre de l'iPhone.
+/// 3) L'import copie / extrait en flux uniquement la sélection dans
+///    `Documents/GameData`, écrit le manifeste puis recompile les shaders Metal
+///    pour la puce de l'iPhone. Reprise possible, aucun transfert réseau.
 struct GameFilesView: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var store: GameDataStore
-    @EnvironmentObject private var settings: SettingsStore
-    @Environment(\.dismiss) private var dismiss
 
-    private let maxDisplayedFiles = 10
+    private let gridColumns = [
+        GridItem(.flexible(), spacing: 6),
+        GridItem(.flexible(), spacing: 6),
+        GridItem(.flexible(), spacing: 6)
+    ]
 
     var body: some View {
-        MenuScaffold(title: "ZIP & fichiers du jeu",
+        MenuScaffold(title: "Jeu & fichiers",
                      subtitle: subtitle,
                      accent: Palette.cyan,
-                     onClose: { closeSheet() }) {
-            GeometryReader { geo in
-                let leftWidth: CGFloat = min(344, max(272, geo.size.width * 0.44))
-                HStack(alignment: .top, spacing: 10) {
-                    VStack(spacing: 6) {
-                        if store.install.isBusy || store.install.isFinished {
-                            progressCard
-                        } else {
-                            sourceCard
-                            statusActionsCard
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .frame(width: leftWidth)
-
-                    filesPanel
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                }
+                     backTitle: "MENU PRINCIPAL",
+                     onBack: { close() }) {
+            if store.install.isBusy || store.install.isFinished {
+                progressLayout
+            } else {
+                selectionLayout
             }
         }
-        .onAppear { store.refresh() }
-        .onDisappear { store.acknowledgeImportResult() }
-    }
-
-    private func closeSheet() {
-        if !store.install.isBusy {
-            store.acknowledgeImportResult()
+        .onAppear {
+            store.refresh()
+            store.restoreSourceIfNeeded()
+            store.refreshFreeSpace()
         }
-        dismiss()
     }
 
     private var subtitle: String {
         if store.install.isBusy {
             return "\(store.install.title) • \(Int(store.install.fraction * 100)) %"
         }
-        if store.manifest != nil {
-            return "Documents/GameData • \(store.files.count) archives • "
-                + "\(Format.bytes(store.presentBytes)) / \(Format.bytes(store.expectedBytes))"
+        if store.install.isFinished {
+            return "\(store.install.title) • \(store.status.label)"
         }
-        return "Choisissez le ZIP du jeu dans Fichiers — décompression directe + shaders iPhone"
+        if let manifest = store.manifest {
+            return "Installé : \(manifest.files.count) archives • \(Format.bytes(store.presentBytes)) / \(Format.bytes(store.expectedBytes))"
+        }
+        return "Choisir la source → cocher ce qu'on garde → vérifier la place → importer + shaders iPhone"
     }
 
-    // MARK: - Carte source (ZIP mémorisé)
+    private func close() {
+        if !store.install.isBusy {
+            store.acknowledgeImportResult()
+        }
+        Haptics.tap()
+        app.goBack()
+    }
+
+    // MARK: - Écran de sélection (source + place + groupes)
+
+    private var selectionLayout: some View {
+        GeometryReader { geo in
+            let leftWidth: CGFloat = min(300, max(238, geo.size.width * 0.37))
+            HStack(alignment: .top, spacing: 10) {
+                VStack(spacing: 7) {
+                    sourceCard
+                    storageCard
+                    Spacer(minLength: 0)
+                }
+                .frame(width: leftWidth)
+
+                selectionPanel
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+    }
+
+    // MARK: Carte source
 
     private var sourceCard: some View {
-        Card(padding: 8) {
-            VStack(alignment: .leading, spacing: 4) {
+        Card(padding: 9, accent: Palette.cyan) {
+            VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
-                    SectionTitle(text: "Zip du jeu")
+                    SectionTitle(text: "1 • Source du jeu")
                     Spacer(minLength: 0)
-                    StatusPill(text: store.zipSource == nil ? "AUCUN ZIP" : "CHEMIN MÉMORISÉ",
-                               color: store.zipSource == nil ? Palette.warn : Palette.cyan,
-                               icon: store.zipSource == nil ? "doc.zipper" : "checkmark.circle.fill")
+                    if let source = store.source {
+                        StatusPill(text: source.kind == .zip ? "ZIP" : "DOSSIER",
+                                   color: Palette.cyan,
+                                   icon: source.kind.icon)
+                    } else {
+                        StatusPill(text: "AUCUNE", color: Palette.warn, icon: "folder.badge.questionmark")
+                    }
                 }
 
-                if let source = store.zipSource {
+                if let source = store.source {
                     Text(source.name)
                         .font(.system(size: 12, weight: .bold, design: .monospaced))
                         .foregroundStyle(Palette.text)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Text("\(Format.bytes(source.byteSize)) • lu en flux, sans copie")
-                        .font(.system(size: 9.5, weight: .medium))
+
+                    Text("\(source.kind.label) • \(source.matchedFileCount) fichiers du jeu reconnus • \(Format.bytes(source.totalMatchedBytes))")
+                        .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(Palette.textDim)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.62)
+
+                    HStack(spacing: 5) {
+                        SecondaryButton(title: "Changer de source",
+                                        systemImage: "folder.fill",
+                                        tint: Palette.cyan, compact: true) {
+                            Haptics.tap()
+                            app.chooseSourceFromImporter()
+                        }
+                        SecondaryButton(title: "Oublier",
+                                        systemImage: "xmark",
+                                        tint: Palette.bad, compact: true) {
+                            Haptics.tap()
+                            store.forgetZipSource()
+                        }
+                    }
                 } else {
-                    Text("Aucun ZIP sélectionné")
+                    Text("Aucune source sélectionnée")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(Palette.text)
                         .lineLimit(1)
-                }
 
-                Text(store.zipSource == nil
-                     ? "ZIP avec manifest.json + archives .rpf : décompressé dans Documents/GameData."
-                     : "Chemin mémorisé (marque-page Fichiers).")
-                    .font(.system(size: 9.5, weight: .medium))
-                    .foregroundStyle(Palette.textDim)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-
-                Button {
-                    Haptics.select()
-                    app.chooseZipFromFilesSheet()
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "doc.zipper")
-                            .font(.system(size: 14, weight: .black))
-                        Text("CHOISIR LE ZIP DU JEU")
-                            .font(.system(size: 13.5, weight: .heavy, design: .rounded))
-                            .tracking(0.5)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .black))
-                    }
-                    .foregroundStyle(Color.black.opacity(0.9))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(LinearGradient(colors: [Palette.cyan, Palette.cyan.opacity(0.75)],
-                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
-                    )
-                }
-                .buttonStyle(.plain)
-
-                if store.zipSource != nil {
-                    HStack(spacing: 5) {
-                        if store.status != .ready {
-                            SecondaryButton(title: "Reprendre l'import",
-                                            systemImage: "arrow.clockwise",
-                                            tint: Palette.ok, compact: true) {
-                                Haptics.tap()
-                                _ = store.resumeImport()
-                            }
-                        } else {
-                            SecondaryButton(title: "Réimporter",
-                                            systemImage: "arrow.clockwise",
-                                            tint: Palette.gold, compact: true) {
-                                Haptics.tap()
-                                _ = store.resumeImport()
-                            }
-                        }
-                        SecondaryButton(title: "Oublier le chemin",
-                                        systemImage: "xmark",
-                                        tint: Palette.bad, compact: true) {
-                            store.forgetZipSource()
-                            Haptics.tap()
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: - État + actions (sans import en cours)
-
-    private var statusActionsCard: some View {
-        Card(padding: 8) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    SectionTitle(text: "Installation")
-                    Spacer(minLength: 0)
-                    StatusPill(text: store.status.label, color: statusColor, icon: statusIcon)
-                }
-
-                if store.expectedBytes > 0 {
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color.white.opacity(0.08))
-                            Capsule()
-                                .fill(LinearGradient(colors: [Palette.neon, Palette.cyan],
-                                                     startPoint: .leading, endPoint: .trailing))
-                                .frame(width: max(6, geo.size.width * CGFloat(fraction)))
-                        }
-                    }
-                    .frame(height: 6)
-                    HStack {
-                        Text("\(Format.bytes(store.presentBytes)) / \(Format.bytes(store.expectedBytes))")
-                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                            .foregroundStyle(Palette.text)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                        Spacer(minLength: 4)
-                        Text("\(Int(fraction * 100)) %")
-                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                            .foregroundStyle(Palette.cyan)
-                    }
-                } else {
-                    Text("Aucune archive installée pour l'instant.")
-                        .font(.system(size: 10.5, weight: .medium))
+                    Text("Choisissez le ZIP du jeu ou le dossier du jeu dans Fichiers. Rien n'est copié : l'app lit seulement la liste des fichiers.")
+                        .font(.system(size: 9.5, weight: .medium))
                         .foregroundStyle(Palette.textDim)
-                        .lineLimit(1)
-                }
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                if case .verifying(let progress) = store.status {
-                    HStack(spacing: 8) {
-                        ProgressView(value: progress)
-                            .tint(Palette.cyan)
-                        Text("SHA-256 \(Int(progress * 100)) %")
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
-                            .foregroundStyle(Palette.cyan)
+                    Button {
+                        Haptics.select()
+                        app.chooseSourceFromImporter()
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: "folder.badge.plus")
+                                .font(.system(size: 13, weight: .black))
+                            Text("CHOISIR UN ZIP OU UN DOSSIER")
+                                .font(.system(size: 11.5, weight: .heavy, design: .rounded))
+                                .tracking(0.4)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.62)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10, weight: .black))
+                        }
+                        .foregroundStyle(Color.black.opacity(0.9))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity)
+                        .background(
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .fill(LinearGradient(colors: [Palette.cyan, Palette.cyan.opacity(0.72)],
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                        )
                     }
-                }
-
-                HStack(spacing: 5) {
-                    Image(systemName: store.shadersCurrent ? "checkmark.seal.fill" : "bolt.fill")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(store.shadersCurrent ? Palette.ok : Palette.gold)
-                    Text(shadersLine)
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(store.shadersCurrent ? Palette.ok : Palette.gold)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.72)
+                    .buttonStyle(.plain)
                 }
 
                 if let error = store.lastError {
                     Text(error)
-                        .font(.system(size: 9.5, weight: .medium))
+                        .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(Palette.bad)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
-                } else if let manifest = store.manifest {
-                    HStack(spacing: 5) {
-                        InfoTile(title: "Preset", value: manifest.preset ?? "—", tint: Palette.cyan)
-                        InfoTile(title: "Fichiers", value: "\(manifest.files.count)")
-                        InfoTile(title: "Taille", value: manifest.extractedBytes.map { Format.bytes($0) } ?? "—")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    // MARK: Carte stockage + CTA import
+
+    private var storageCard: some View {
+        Card(padding: 9, accent: Palette.ok) {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    SectionTitle(text: "2 • Place & import")
+                    Spacer(minLength: 0)
+                    if store.source == nil {
+                        StatusPill(text: "EN ATTENTE", color: Palette.textFaint, icon: "hourglass")
+                    } else if store.fitsStorage {
+                        StatusPill(text: "ÇA TIENT", color: Palette.ok, icon: "checkmark.circle.fill")
+                    } else {
+                        StatusPill(text: "PLACE INSUFFISANTE", color: Palette.bad, icon: "exclamationmark.triangle.fill")
                     }
                 }
 
-                HStack(spacing: 5) {
-                    if case .verifying = store.status {
-                        SecondaryButton(title: "Annuler", systemImage: "stop.fill",
-                                        tint: Palette.bad, compact: true) {
-                            store.cancelDeepVerify()
-                        }
-                    } else {
-                        SecondaryButton(title: "Vérifier", systemImage: "arrow.clockwise",
-                                        tint: Palette.ok, compact: true) {
-                            store.refresh()
-                            Haptics.tap()
-                        }
-                        SecondaryButton(title: "SHA-256", systemImage: "lock.shield",
-                                        tint: Palette.cyan, compact: true) {
-                            store.deepVerify()
-                            Haptics.select()
-                        }
-                    }
-                    if store.manifest != nil {
-                        SecondaryButton(title: "Retirer", systemImage: "trash",
-                                        tint: Palette.bad, compact: true) {
-                            store.wipeInstalledData()
-                            Haptics.select()
-                        }
+                HStack(spacing: 4) {
+                    Text("Libre : \(Format.bytes(store.freeBytes))")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Palette.text)
+                    Spacer(minLength: 4)
+                    Text("Sélection : \(Format.bytes(store.selectedBytes))")
+                        .font(.system(size: 10, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Palette.cyan)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.68)
+
+                GeometryReader { geo in
+                    let ratio = gaugeRatio
+                    let tint: Color = store.source == nil
+                        ? Palette.textFaint
+                        : (store.fitsStorage ? Palette.ok : Palette.bad)
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.08))
+                        Capsule()
+                            .fill(LinearGradient(colors: [tint, tint.opacity(0.65)],
+                                                 startPoint: .leading, endPoint: .trailing))
+                            .frame(width: max(ratio > 0 ? 6 : 0, geo.size.width * CGFloat(ratio)))
                     }
                 }
+                .frame(height: 6)
+
+                if let error = store.lastError, store.source == nil {
+                    Text(error)
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(Palette.warn)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(spaceLine)
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(store.source != nil && !store.fitsStorage ? Palette.bad : Palette.textDim)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Button(action: startImport) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "arrow.down.circle.fill")
+                            .font(.system(size: 14, weight: .black))
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("IMPORTER LA SÉLECTION")
+                                .font(.system(size: 13.5, weight: .black, design: .rounded))
+                                .tracking(0.5)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.66)
+                            Text(importButtonDetail)
+                                .font(.system(size: 9, weight: .bold))
+                                .opacity(0.8)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.66)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.right.circle.fill")
+                            .font(.system(size: 16, weight: .bold))
+                    }
+                    .foregroundStyle(Color.black.opacity(0.90))
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(LinearGradient(colors: [Palette.ok, Palette.cyan],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(!canImport)
+                .opacity(canImport ? 1 : 0.42)
+
+                shaderStatusLine
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var canImport: Bool {
+        store.source != nil && store.isSelectionReady && store.fitsStorage && !store.install.isBusy
+    }
+
+    private var gaugeRatio: Double {
+        guard store.freeBytes > 0, store.selectedBytes > 0 else { return 0 }
+        return min(1, Double(store.selectedBytes) / Double(store.freeBytes))
+    }
+
+    private var spaceLine: String {
+        guard store.source != nil else {
+            return "La place libre de l'iPhone est vérifiée dès qu'une source est choisie."
+        }
+        if store.requiredAdditionalBytes == 0 {
+            return "Tous les fichiers cochés sont déjà installés."
+        }
+        if !store.fitsStorage {
+            return "Il manque \(Format.bytes(max(0, store.requiredAdditionalBytes + store.selectionMarginBytes - store.freeBytes))). Décochez des groupes ou libérez de la place."
+        }
+        return "À écrire : \(Format.bytes(store.requiredAdditionalBytes)) (+ marge \(Format.bytes(store.selectionMarginBytes)) pour le manifeste et les shaders)."
+    }
+
+    private var importButtonDetail: String {
+        guard store.source != nil else { return "choisissez d'abord une source" }
+        let count = store.selectedMatches.count
+        if count == 0 { return "aucun groupe coché" }
+        return "\(count) fichier(s) • \(Format.bytes(store.selectedBytes))"
+    }
+
+    @ViewBuilder
+    private var shaderStatusLine: some View {
+        if case .verifying(let progress) = store.status {
+            HStack(spacing: 5) {
+                ProgressView(value: progress)
+                    .tint(Palette.cyan)
+                    .scaleEffect(x: 1, y: 0.7, anchor: .center)
+                Text("SHA-256 \(Int(progress * 100)) %")
+                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.cyan)
+                    .lineLimit(1)
+                Button("Annuler") {
+                    store.cancelDeepVerify()
+                }
+                .font(.system(size: 9, weight: .heavy, design: .rounded))
+                .foregroundStyle(Palette.bad)
+                .buttonStyle(.plain)
+            }
+        } else {
+            HStack(spacing: 5) {
+                Image(systemName: store.shadersCurrent ? "checkmark.seal.fill" : "bolt.fill")
+                    .font(.system(size: 9, weight: .bold))
+                Text(shadersLine)
+                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.62)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(store.shadersCurrent ? Palette.ok : Palette.gold)
         }
     }
 
     private var shadersLine: String {
         if store.shadersCurrent, let report = store.shaderReport {
-            return "Shaders iPhone : \(report.chipName) • \(report.pipelines.count) pipelines • \(report.durationMs) ms"
+            return "Shaders iPhone : OK • \(report.pipelines.count) pipelines • \(report.durationMs) ms • \(Format.bytes(report.cacheBytes))"
         }
-        return "Shaders iPhone : à recompiler (faire l'import du ZIP)"
+        return "Shaders iPhone : à recompiler après l'import"
     }
 
-    private var fraction: Double {
-        guard store.expectedBytes > 0 else { return 0 }
-        return min(1, Double(store.presentBytes) / Double(store.expectedBytes))
+    private func startImport() {
+        guard canImport else {
+            Haptics.tap()
+            return
+        }
+        Haptics.select()
+        _ = store.beginSelectedImport()
     }
 
-    private var statusColor: Color {
-        switch store.status {
-        case .ready: return Palette.ok
-        case .noManifest, .unknown: return Palette.warn
-        case .incomplete, .corrupt: return Palette.bad
-        case .verifying: return Palette.cyan
+    // MARK: - Panneau de sélection des groupes
+
+    private var selectionPanel: some View {
+        Card(padding: 9, accent: Palette.neon) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    SectionTitle(text: "Ce que vous voulez garder")
+                    Spacer(minLength: 0)
+                    tinyButton("Essentiels", tint: Palette.cyan) {
+                        guard store.source != nil else { return }
+                        store.selectEssentials()
+                        Haptics.tap()
+                    }
+                    tinyButton("Tout", tint: Palette.gold) {
+                        guard store.source != nil else { return }
+                        store.selectAllAvailable()
+                        Haptics.tap()
+                    }
+                }
+
+                if store.source == nil || store.catalog.groups.isEmpty {
+                    emptySelectionState
+                } else {
+                    LazyVGrid(columns: gridColumns, spacing: 6) {
+                        ForEach(store.catalog.orderedGroups) { group in
+                            groupTile(group)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    installedBar
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 
-    private var statusIcon: String {
-        switch store.status {
-        case .ready: return "checkmark.circle.fill"
-        case .noManifest, .unknown: return "square.and.arrow.down"
-        case .incomplete: return "exclamationmark.triangle.fill"
-        case .corrupt: return "xmark.octagon.fill"
-        case .verifying: return "arrow.triangle.2.circlepath"
+    private var emptySelectionState: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Spacer(minLength: 0)
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Palette.cyan.opacity(0.14))
+                        .frame(width: 46, height: 46)
+                    Image(systemName: "square.stack.3d.up.fill")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(Palette.cyan)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Choisissez d'abord la source du jeu")
+                        .font(.system(size: 14, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Palette.text)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text("ZIP du jeu ou dossier du jeu dans Fichiers. L'app reconnaît alors les fichiers de base et vous laisse cocher ce qu'elle doit garder.")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(Palette.textDim)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            helpLine("1", "Touchez « Choisir un ZIP ou un dossier » à gauche.")
+            helpLine("2", "L'app liste les fichiers du jeu trouvés dans la source (catalogue complet : monde, audio, scénario, cinématiques, navigation, animations, packs, décor, mini-jeux, BVH4, fichiers Xbox/PC).")
+            helpLine("3", "Cochez ce que vous voulez garder : la place libre de l'iPhone est contrôlée en direct, puis l'import écrit uniquement la sélection et recompile les shaders Metal.")
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func helpLine(_ number: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 7) {
+            Text(number)
+                .font(.system(size: 9.5, weight: .black, design: .rounded))
+                .foregroundStyle(Color.black)
+                .frame(width: 17, height: 17)
+                .background(Circle().fill(Palette.cyan))
+            Text(text)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(Palette.text.opacity(0.9))
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    // MARK: - Carte de progression (import + shaders)
+    private func groupTile(_ group: CatalogGroup) -> some View {
+        let available = store.isGroupAvailable(group.id)
+        let locked = group.id == "core"
+        let selected = store.isGroupSelected(group.id) && (available || locked)
+        let tint = groupAccent(group.id)
+        let size = store.groupSize(group, in: store.source)
+        let count = store.matches(for: group).count
+
+        return Button {
+            guard available, !locked else { return }
+            Haptics.select()
+            store.toggleGroup(group.id)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: tileIcon(group: group, available: available, selected: selected, locked: locked))
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(selected ? tint : Palette.textFaint)
+                    .frame(width: 13)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(group.shortTitle.uppercased())
+                        .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                        .tracking(0.4)
+                        .foregroundStyle(available ? Palette.text : Palette.textFaint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.68)
+                    Text(tileDetail(group: group, available: available, selected: selected, size: size, count: count, locked: locked))
+                        .font(.system(size: 8.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(tileDetailColor(available: available, selected: selected, tint: tint))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.58)
+                }
+                Spacer(minLength: 0)
+                if locked && available {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 7.5, weight: .bold))
+                        .foregroundStyle(Palette.textFaint)
+                }
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(selected ? tint.opacity(0.18) : Palette.surfaceHi.opacity(0.55))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .stroke(selected ? tint.opacity(0.78) : Palette.stroke, lineWidth: selected ? 1.4 : 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(!available || locked)
+        .opacity(available ? 1 : 0.42)
+        .accessibilityLabel("\(group.title), \(available ? Format.bytes(size) : "absent de la source")")
+    }
+
+    private func groupAccent(_ id: String) -> Color {
+        switch id {
+        case "core":       return Palette.neon
+        case "audio":      return Palette.cyan
+        case "story", "movies", "packs": return Palette.gold
+        case "navmeshes", "restofworld": return Palette.ok
+        case "anim", "minigames": return Palette.cyan
+        case "bvh":        return Palette.cyan
+        default:           return Palette.textDim
+        }
+    }
+
+    private func tileIcon(group: CatalogGroup, available: Bool, selected: Bool, locked: Bool) -> String {
+        if !available { return "nosign" }
+        if locked { return "lock.fill" }
+        return selected ? "checkmark.circle.fill" : "circle"
+    }
+
+    private func tileDetail(group: CatalogGroup, available: Bool, selected: Bool, size: Int64, count: Int, locked: Bool) -> String {
+        if !available { return locked ? "indispensable • absent" : "absent de la source" }
+        if locked { return "\(Format.bytes(size)) • \(count) fichiers" }
+        if selected { return "\(Format.bytes(size)) • coché" }
+        return "\(Format.bytes(size)) • \(count) fichiers"
+    }
+
+    private func tileDetailColor(available: Bool, selected: Bool, tint: Color) -> Color {
+        if !available { return Palette.textFaint }
+        return selected ? tint.opacity(0.95) : Palette.textDim
+    }
+
+    private var installedBar: some View {
+        Group {
+            if store.manifest != nil {
+                VStack(spacing: 4) {
+                    Rectangle().fill(Palette.stroke).frame(height: 1)
+                    HStack(spacing: 5) {
+                        Image(systemName: store.status == .ready ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(store.status == .ready ? Palette.ok : Palette.warn)
+                        Text("Installé : \(store.files.count) archives • \(Format.bytes(store.presentBytes))")
+                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                            .foregroundStyle(Palette.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                        Spacer(minLength: 4)
+                        tinyButton("Vérifier", tint: Palette.ok) {
+                            store.refresh()
+                            Haptics.tap()
+                        }
+                        tinyButton("SHA-256", tint: Palette.cyan) {
+                            store.deepVerify()
+                            Haptics.select()
+                        }
+                        tinyButton("Retirer", tint: Palette.bad) {
+                            store.wipeInstalledData()
+                            Haptics.select()
+                        }
+                    }
+                }
+                .frame(height: 26)
+            }
+        }
+    }
+
+    private func tinyButton(_ title: String, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title.uppercased())
+                .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+                .tracking(0.4)
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(tint.opacity(0.14)))
+                .overlay(Capsule().stroke(tint.opacity(0.42), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+    }
+
+    // MARK: - Écran de progression / résultat
+
+    private var progressLayout: some View {
+        GeometryReader { geo in
+            let rightWidth: CGFloat = min(292, max(228, geo.size.width * 0.36))
+            HStack(alignment: .top, spacing: 10) {
+                progressCard
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                summaryCard
+                    .frame(width: rightWidth)
+            }
+        }
+    }
 
     private var progressCard: some View {
         let p = store.install
-        return Card(padding: 9) {
-            VStack(alignment: .leading, spacing: 6) {
+        return Card(padding: 10, accent: progressColor(p)) {
+            VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 6) {
                     SectionTitle(text: "Import du jeu")
                     Spacer(minLength: 0)
-                    StatusPill(text: progressPill(p), color: progressColor(p))
+                    StatusPill(text: progressPill(p), color: progressColor(p), icon: progressIcon(p))
                 }
 
-                Text(p.stage == .shaders
-                     ? "2/2 • Recompilation des shaders pour l'iPhone"
-                     : (p.isBusy ? "1/2 • Décompression directe du ZIP" : p.title))
-                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(Palette.text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                stepRow(p)
+
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(p.title)
+                        .font(.system(size: 15, weight: .black, design: .rounded))
+                        .foregroundStyle(Palette.text)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.68)
+                    Spacer(minLength: 4)
+                    Text("\(Int(min(1, max(0, p.fraction)) * 100)) %")
+                        .font(.system(size: 20, weight: .black, design: .rounded))
+                        .foregroundStyle(progressColor(p))
+                        .monospacedDigit()
+                }
 
                 if p.isBusy || p.stage == .done {
                     GeometryReader { geo in
@@ -323,7 +621,7 @@ struct GameFilesView: View {
                                 .frame(width: max(6, geo.size.width * CGFloat(min(1, max(0, p.fraction)))))
                         }
                     }
-                    .frame(height: 7)
+                    .frame(height: 8)
                 }
 
                 if p.stage == .extracting, p.totalBytes > 0 {
@@ -332,11 +630,14 @@ struct GameFilesView: View {
                             .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                             .foregroundStyle(Palette.text)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.75)
+                            .minimumScaleFactor(0.72)
                         Spacer(minLength: 4)
-                        Text("\(Int(min(1, p.fraction) * 100)) %")
-                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                            .foregroundStyle(Palette.cyan)
+                        if p.fileCount > 0 {
+                            Text("Fichier \(p.fileIndex)/\(p.fileCount)")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                .foregroundStyle(Palette.cyan)
+                                .lineLimit(1)
+                        }
                     }
                     if !p.currentName.isEmpty {
                         Text(p.currentName)
@@ -349,20 +650,24 @@ struct GameFilesView: View {
 
                 if !p.message.isEmpty {
                     Text(p.message)
-                        .font(.system(size: 9.5, weight: .medium))
+                        .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(p.stage == .done ? Palette.ok : Palette.textDim)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if let report = p.shaderReport ?? (p.stage == .done ? store.shaderReport : nil) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        reportLine("checkmark.seal.fill", "Shaders Metal • \(report.chipName) • GPU \(report.gpuFamily)", Palette.ok)
-                        reportLine("square.stack.3d.up.fill", "\(report.pipelines.joined(separator: " / "))", Palette.cyan)
+                    VStack(alignment: .leading, spacing: 3) {
+                        reportLine("checkmark.seal.fill",
+                                   "Shaders Metal • \(report.chipName) • GPU \(report.gpuFamily) • \(report.durationMs) ms",
+                                   Palette.ok)
+                        reportLine("square.stack.3d.up.fill",
+                                   "Pipelines : \(report.pipelines.joined(separator: " / "))",
+                                   Palette.cyan)
                         reportLine("internaldrive.fill",
-                                   "Cache \((report.binaryArchiveWritten ? "binaire écrit" : "mémoire seule")) • \(Format.bytes(report.cacheBytes)) • \(report.durationMs) ms",
+                                   "Cache \(report.binaryArchiveWritten ? "binaire écrit" : "mémoire seule") • \(Format.bytes(report.cacheBytes))",
                                    Palette.gold)
-                        Text("Les shaders Xbox de shaders.rpf ne sont pas exécutables sur Metal : le portage précompile ses équivalents Metal.")
+                        Text("Les shaders Xbox (DXIL/SC) de shaders.rpf ne sont pas exécutables sur Metal : le portage précompile ses équivalents Metal pour cet iPhone.")
                             .font(.system(size: 8.5, weight: .medium))
                             .foregroundStyle(Palette.textFaint)
                             .lineLimit(2)
@@ -372,91 +677,90 @@ struct GameFilesView: View {
 
                 if let error = p.error {
                     Text(error)
-                        .font(.system(size: 9.5, weight: .semibold))
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(Palette.bad)
-                        .lineLimit(2)
+                        .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if p.stage == .done, store.status == .ready {
-                    Button {
-                        Haptics.select()
-                        store.acknowledgeImportResult()
-                        dismiss()
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                            app.launchGameIfReady()
-                        }
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "play.fill")
-                                .font(.system(size: 14, weight: .black))
-                            Text("JOUER MAINTENANT")
-                                .font(.system(size: 14, weight: .heavy, design: .rounded))
-                                .tracking(0.6)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right.2")
-                                .font(.system(size: 12, weight: .black))
-                        }
-                        .foregroundStyle(Color.black.opacity(0.9))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                        .frame(maxWidth: .infinity)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(LinearGradient(colors: [Palette.neon, Color(red: 1.0, green: 0.32, blue: 0.42)],
-                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                        )
-                    }
-                    .buttonStyle(.plain)
+                Spacer(minLength: 0)
 
-                    HStack(spacing: 5) {
-                        SecondaryButton(title: "Fermer", systemImage: "xmark",
-                                        tint: Palette.cyan, compact: true) {
-                            closeSheet()
-                        }
-                        SecondaryButton(title: "Réimporter un ZIP", systemImage: "arrow.clockwise",
-                                        tint: Palette.gold, compact: true) {
-                            store.acknowledgeImportResult()
-                            app.chooseZipFromFilesSheet()
-                        }
-                    }
-                } else if p.isBusy {
-                    HStack(spacing: 5) {
-                        SecondaryButton(title: "Annuler l'import", systemImage: "stop.fill",
+                if p.isBusy {
+                    HStack(spacing: 7) {
+                        SecondaryButton(title: "Annuler l'import",
+                                        systemImage: "stop.fill",
                                         tint: Palette.bad, compact: true) {
-                            store.cancelImport()
                             Haptics.select()
+                            store.cancelImport()
                         }
-                        Text("Le ZIP reste dans Fichiers ; les archives déjà extraites sont réutilisées à la reprise.")
-                            .font(.system(size: 8.5, weight: .medium))
+                        .frame(width: 156)
+                        Text("Reprise possible : les archives déjà complètes sont réutilisées.")
+                            .font(.system(size: 9, weight: .medium))
                             .foregroundStyle(Palette.textFaint)
                             .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                } else if p.isFinished {
-                    HStack(spacing: 5) {
-                        if store.zipSource != nil {
-                            SecondaryButton(title: "Reprendre", systemImage: "arrow.clockwise",
-                                            tint: Palette.ok, compact: true) {
-                                Haptics.tap()
-                                _ = store.resumeImport()
-                            }
-                        }
-                        SecondaryButton(title: "Choisir un autre ZIP", systemImage: "doc.zipper",
+                } else {
+                    HStack(spacing: 6) {
+                        SecondaryButton(title: "Choisir une autre source",
+                                        systemImage: "folder",
                                         tint: Palette.cyan, compact: true) {
                             store.acknowledgeImportResult()
-                            app.chooseZipFromFilesSheet()
+                            Haptics.tap()
+                            app.chooseSourceFromImporter()
                         }
-                        SecondaryButton(title: "Fermer", systemImage: "xmark",
+                        SecondaryButton(title: "Retour au menu",
+                                        systemImage: "house.fill",
                                         tint: Palette.textDim, compact: true) {
-                            closeSheet()
+                            if !store.install.isBusy { store.acknowledgeImportResult() }
+                            Haptics.tap()
+                            app.goHome()
                         }
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+
+    private func stepRow(_ p: InstallProgress) -> some View {
+        let labels = ["Fichiers", "Manifeste", "Shaders", "Prêt"]
+        let active = activeStep(p)
+        return HStack(spacing: 4) {
+            ForEach(0..<labels.count, id: \.self) { index in
+                let done = index < active || p.stage == .done
+                let current = index == active && p.stage != .done
+                HStack(spacing: 4) {
+                    Image(systemName: done ? "checkmark.circle.fill" : (current ? "circle.inset.filled" : "circle"))
+                        .font(.system(size: 9, weight: .bold))
+                    Text(labels[index].uppercased())
+                        .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+                        .tracking(0.4)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .foregroundStyle(done ? Palette.ok : (current ? Palette.cyan : Palette.textFaint))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(current ? Palette.cyan.opacity(0.16) : Palette.surfaceHi.opacity(0.55))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(current ? Palette.cyan.opacity(0.6) : Palette.stroke, lineWidth: 1)
+                )
+            }
+        }
+    }
+
+    private func activeStep(_ p: InstallProgress) -> Int {
+        switch p.stage {
+        case .validating: return 1
+        case .shaders:    return 2
+        case .done:       return 3
+        default:          return 0
         }
     }
 
@@ -470,141 +774,124 @@ struct GameFilesView: View {
                 .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                 .foregroundStyle(tint.opacity(0.95))
                 .lineLimit(1)
-                .minimumScaleFactor(0.65)
+                .minimumScaleFactor(0.62)
         }
     }
 
     private func progressPill(_ p: InstallProgress) -> String {
         switch p.stage {
-        case .done: return "TERMINÉ"
-        case .failed: return "ÉCHEC"
+        case .done:      return "TERMINÉ"
+        case .failed:    return "ÉCHEC"
         case .cancelled: return "INTERROMPU"
-        default: return "\(Int(min(1, max(0, p.fraction)) * 100)) %"
+        case .shaders:   return "SHADERS"
+        default:         return "\(Int(min(1, max(0, p.fraction)) * 100)) %"
         }
     }
 
     private func progressColor(_ p: InstallProgress) -> Color {
         switch p.stage {
-        case .done: return Palette.ok
-        case .failed: return Palette.bad
+        case .done:      return Palette.ok
+        case .failed:    return Palette.bad
         case .cancelled: return Palette.warn
-        case .shaders: return Palette.gold
-        default: return Palette.cyan
+        case .shaders:   return Palette.gold
+        default:         return Palette.cyan
         }
     }
 
-    // MARK: - Liste des archives (grille compacte, sans défilement)
+    private func progressIcon(_ p: InstallProgress) -> String {
+        switch p.stage {
+        case .done:      return "checkmark.seal.fill"
+        case .failed:    return "xmark.octagon.fill"
+        case .cancelled: return "pause.circle.fill"
+        case .shaders:   return "bolt.fill"
+        default:         return "arrow.down.circle.fill"
+        }
+    }
 
-    @ViewBuilder
-    private var filesPanel: some View {
-        Card(padding: 9) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    SectionTitle(text: "Archives (\(store.files.count))")
-                    Spacer(minLength: 0)
-                    Text("triées par taille • présence + taille")
-                        .font(.system(size: 9))
-                        .foregroundStyle(Palette.textFaint)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
+    private var summaryCard: some View {
+        Card(padding: 10, accent: Palette.gold) {
+            VStack(alignment: .leading, spacing: 5) {
+                SectionTitle(text: "Résumé")
+
+                if let source = store.source {
+                    InfoTile(title: "Source",
+                             value: "\(source.kind.label) • \(source.name)",
+                             tint: Palette.cyan)
+                } else if let saved = store.zipSource {
+                    InfoTile(title: "Source mémorisée", value: saved.name, tint: Palette.cyan)
+                } else {
+                    InfoTile(title: "Source", value: "aucune", tint: Palette.warn)
                 }
 
-                if store.files.isEmpty {
+                HStack(spacing: 5) {
+                    InfoTile(title: "Sélection",
+                             value: "\(store.selectedMatches.count) fichiers",
+                             tint: Palette.text)
+                    InfoTile(title: "Taille",
+                             value: Format.bytes(store.selectedBytes),
+                             tint: Palette.cyan)
+                }
+
+                HStack(spacing: 5) {
+                    InfoTile(title: "Libre",
+                             value: Format.bytes(store.freeBytes),
+                             tint: Palette.ok)
+                    InfoTile(title: "Installé",
+                             value: store.status == .ready ? Format.bytes(store.presentBytes) : store.status.label,
+                             tint: store.status == .ready ? Palette.ok : Palette.warn)
+                }
+
+                if store.install.isFinished {
                     Spacer(minLength: 0)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Aucune archive installée")
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
-                            .foregroundStyle(Palette.text)
-                            .lineLimit(1)
-                        helpLine("1", "Préparez le ZIP du jeu (GTA6iOSPort-GameData.zip ou équivalent contenant manifest.json + archives .rpf).")
-                        helpLine("2", "Touchez « Choisir le ZIP du jeu » : le sélecteur Fichiers s'ouvre.")
-                        helpLine("3", "L'app mémorise le chemin, décompresse directement dans Documents/GameData, vérifie les fichiers et recompile les shaders pour l'iPhone.")
-                    }
-                    Spacer(minLength: 0)
+                    resultActions
                 } else {
-                    let columns = [GridItem(.flexible(), spacing: 6),
-                                   GridItem(.flexible(), spacing: 6)]
-                    LazyVGrid(columns: columns, spacing: 6) {
-                        ForEach(Array(store.files.prefix(maxDisplayedFiles))) { file in
-                            fileChip(file)
-                        }
-                    }
-                    if store.files.count > maxDisplayedFiles {
-                        Text("+ \(store.files.count - maxDisplayedFiles) autres archives (détail dans manifest.json)")
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .foregroundStyle(Palette.textDim)
-                            .lineLimit(1)
-                    }
                     Spacer(minLength: 0)
+                    Text("Vous pouvez quitter cet écran ou verrouiller l'iPhone : l'import reprendra au fichier suivant.")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(Palette.textFaint)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 
-    private func helpLine(_ number: String, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 7) {
-            Text(number)
-                .font(.system(size: 9.5, weight: .black, design: .rounded))
-                .foregroundStyle(Color.black)
-                .frame(width: 17, height: 17)
-                .background(Circle().fill(Palette.cyan))
-            Text(text)
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(Palette.text.opacity(0.9))
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func fileChip(_ file: GameFileStatus) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: fileIcon(file))
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(fileColor(file))
-                .frame(width: 15)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(file.path)
-                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Palette.text)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Text(chipDetail(file))
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(Palette.textDim)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
+    @ViewBuilder
+    private var resultActions: some View {
+        let p = store.install
+        if p.stage == .done {
+            if store.status == .ready {
+                PrimaryButton(title: "JOUER MAINTENANT", systemImage: "play.fill", tint: Palette.ok) {
+                    Haptics.select()
+                    store.acknowledgeImportResult()
+                    if !app.openGameIfReady() {
+                        Haptics.tap()
+                        app.openImporter()
+                    }
+                }
+            } else {
+                SecondaryButton(title: "Vérifier les fichiers",
+                                systemImage: "arrow.clockwise",
+                                tint: Palette.ok, compact: true) {
+                    store.refresh()
+                }
             }
-            Spacer(minLength: 0)
+        } else if p.stage == .failed || p.stage == .cancelled {
+            if store.source != nil {
+                PrimaryButton(title: p.stage == .cancelled ? "REPRENDRE L'IMPORT" : "RÉESSAYER",
+                              systemImage: "arrow.clockwise",
+                              tint: Palette.cyan) {
+                    Haptics.select()
+                    _ = store.resumeImport()
+                }
+            } else {
+                PrimaryButton(title: "CHOISIR UNE SOURCE", systemImage: "folder.badge.plus", tint: Palette.cyan) {
+                    Haptics.select()
+                    store.acknowledgeImportResult()
+                    app.chooseSourceFromImporter()
+                }
+            }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Palette.surfaceHi.opacity(0.85))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(fileColor(file).opacity(0.22), lineWidth: 1)
-        )
-    }
-
-    private func fileIcon(_ file: GameFileStatus) -> String {
-        if !file.present { return "circle.dashed" }
-        return file.sizeOK ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
-    }
-
-    private func fileColor(_ file: GameFileStatus) -> Color {
-        if !file.present { return Palette.bad }
-        return file.sizeOK ? Palette.ok : Palette.warn
-    }
-
-    private func chipDetail(_ file: GameFileStatus) -> String {
-        guard let actual = file.actualBytes else {
-            return "absent • attendu \(Format.bytes(file.expectedBytes))"
-        }
-        if file.sizeOK { return "\(Format.bytes(file.expectedBytes)) • taille OK" }
-        return "\(Format.bytes(actual)) au lieu de \(Format.bytes(file.expectedBytes))"
     }
 }

@@ -183,21 +183,28 @@ final class ZipArchive {
     // MARK: Plan d'extraction
 
     /// Fichiers à extraire (hors dossiers et métadonnées macOS), préfixe
-    /// `GameData/` retiré si présent, chemins relatifs sûrs.
-    func makePlan() throws -> [PlannedEntry] {
+    /// `GameData/` ou dossier englobant unique retiré, chemins relatifs sûrs.
+    /// `requireGamePackage` exige `manifest.json` + au moins une archive .rpf
+    /// (paquet GameData) ; sinon n'importe quel dossier zippé est accepté
+    /// (ex. dossier `game` d'origine : l'app choisit ensuite les fichiers).
+    func makePlan(requireGamePackage: Bool = true) throws -> [PlannedEntry] {
         let files = entries.filter { !$0.isDirectory }
             .filter { !$0.name.hasPrefix("__MACOSX/") && !$0.name.hasSuffix(".DS_Store") }
         guard !files.isEmpty else { throw ZipError.invalid("aucun fichier dans l'archive") }
 
         var normalized = files.map { ZipArchive.normalize($0.name) }
 
-        // Si le manifeste n'est pas à la racine, retirer un dossier englobant unique (ex. GameData/).
+        // Si le manifeste n'est pas à la racine, retirer un dossier englobant
+        // unique (ex. GameData/, game/, « Grand Theft Auto VI/ »).
         if !normalized.contains("manifest.json") {
-            if let first = normalized.first, let slash = first.firstIndex(of: "/") {
-                let candidate = String(first[..<slash]) + "/"
-                let lower = candidate.lowercased()
-                if lower == "gamedata/" && normalized.allSatisfy({ $0.lowercased().hasPrefix(lower) }) {
-                    normalized = normalized.map { String($0.dropFirst(candidate.count)) }
+            let prefixes = Set(normalized.compactMap { name -> String? in
+                guard let slash = name.firstIndex(of: "/") else { return nil }
+                return String(name[..<slash]) + "/"
+            })
+            if prefixes.count == 1, let prefix = prefixes.first {
+                let lower = prefix.lowercased()
+                if normalized.allSatisfy({ $0.lowercased().hasPrefix(lower) }) {
+                    normalized = normalized.map { String($0.dropFirst(prefix.count)) }
                 }
             }
         }
@@ -227,11 +234,13 @@ final class ZipArchive {
             }
             plan.append(PlannedEntry(entry: entry, relativePath: rel))
         }
-        guard plan.contains(where: { $0.relativePath == "manifest.json" }) else {
-            throw ZipError.invalid("Ce ZIP ne contient pas le paquet GTA VI (manifest.json absent).")
-        }
-        guard plan.contains(where: { $0.relativePath.hasSuffix(".rpf") }) else {
-            throw ZipError.invalid("Ce ZIP ne contient aucune archive .rpf du jeu.")
+        if requireGamePackage {
+            guard plan.contains(where: { $0.relativePath == "manifest.json" }) else {
+                throw ZipError.invalid("Ce ZIP ne contient pas le paquet GTA VI (manifest.json absent).")
+            }
+            guard plan.contains(where: { $0.relativePath.hasSuffix(".rpf") }) else {
+                throw ZipError.invalid("Ce ZIP ne contient aucune archive .rpf du jeu.")
+            }
         }
         // Le manifeste est extrait en dernier : GameData n'est « prêt » qu'à la fin.
         return plan.sorted { a, b in

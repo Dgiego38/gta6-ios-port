@@ -1,20 +1,24 @@
 import SwiftUI
 
-enum AppRoute: Equatable {
+enum AppRoute: Equatable, Hashable {
     case launcher
+    case importer
+    case settings
+    case about
     case game
 }
 
-/// Modèle racine : possède les stores et pilote la navigation.
+/// Modèle racine : possède les stores et pilote la navigation par pile de
+/// routes (écran principal → import / réglages / à propos / jeu → retour).
+/// Aucun écran n'est présenté en feuille modale : le bouton « Retour » et le
+/// bouton B / Échap de la manette ramènent toujours à l'écran précédent ou au
+/// menu principal sans quitter l'app.
 final class AppModel: ObservableObject {
 
-    @Published var route: AppRoute = .launcher
-    @Published var showFilesSheet = false
-    @Published var filesSheetShowsMissingBanner = false
-    @Published var showSettingsSheet = false
-    @Published var showAboutSheet = false
-    /// Sélecteur Fichiers (ZIP du jeu) présenté au niveau racine.
-    @Published var showZipImporter = false
+    /// Pile de navigation (le dernier élément est l'écran affiché).
+    @Published private(set) var routeStack: [AppRoute] = [.launcher]
+    /// Sélecteur Fichiers (ZIP ou dossier du jeu) présenté au niveau racine.
+    @Published var showSourceImporter = false
 
     let store = GameDataStore()
     let settings = SettingsStore()
@@ -22,103 +26,116 @@ final class AppModel: ObservableObject {
     let controllers: ControllerManager
 
     private let defaults = UserDefaults.standard
-    private let autoPromptKey = "gta6.autoPromptedZip"
+    private let autoPromptKey = "gta6.autoPromptedSource"
 
     init() {
         controllers = ControllerManager(input: input)
     }
+
+    /// Écran actuellement affiché.
+    var route: AppRoute { routeStack.last ?? .launcher }
+
+    /// Le jeu est-il monté dans la pile (écran de jeu ou réglages par-dessus) ?
+    var isGameMounted: Bool { routeStack.contains(.game) }
 
     func bootstrap() {
         store.refresh()
         controllers.start()
     }
 
-    /// Premier lancement : demande le ZIP du jeu et ouvre le sélecteur Fichiers
-    /// automatiquement (une seule fois par installation de l'app).
-    func autoPromptZipIfNeeded() {
-        guard route == .launcher,
-              !showZipImporter,
-              !showFilesSheet,
-              !store.install.isBusy,
-              store.status != .ready,
-              !defaults.bool(forKey: autoPromptKey) else { return }
-        defaults.set(true, forKey: autoPromptKey)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [weak self] in
-            guard let self,
-                  self.route == .launcher,
-                  !self.showZipImporter,
-                  !self.showFilesSheet,
-                  !self.store.install.isBusy,
-                  self.store.status != .ready else { return }
-            Haptics.select()
-            self.showZipImporter = true
-        }
-    }
+    // MARK: - Navigation
 
-    /// « Jouer » : démarre si les fichiers sont prêts, sinon lance le flux
-    /// d'installation classique (sélecteur de ZIP ou progression en cours).
-    func requestPlay() -> Bool {
+    func openImporter() {
         store.refresh()
-        switch store.status {
-        case .ready:
-            return true
-        default:
-            beginInstallFlow()
-            return false
+        if route != .importer { routeStack.append(.importer) }
+    }
+
+    func openSettings() {
+        if route != .settings { routeStack.append(.settings) }
+    }
+
+    func openAbout() {
+        if route != .about { routeStack.append(.about) }
+    }
+
+    /// Retour à l'écran précédent (ou au menu principal si la pile est vide).
+    func goBack() {
+        guard routeStack.count > 1 else {
+            routeStack = [.launcher]
+            return
+        }
+        routeStack.removeLast()
+        if route == .launcher || route == .game {
+            store.refresh()
         }
     }
 
-    /// Ouvre le sélecteur de ZIP, ou l'écran de progression si un import tourne.
-    func beginInstallFlow() {
+    /// Retour direct au menu principal (launcher), sans quitter l'app.
+    func goHome() {
+        input.clearAll()
+        routeStack = [.launcher]
         store.refresh()
-        if store.install.isBusy {
-            showFilesSheet = true
-        } else {
-            filesSheetShowsMissingBanner = false
-            showZipImporter = true
-        }
-    }
-
-    /// ZIP choisi dans Fichiers : décompression directe + shaders iPhone.
-    func handlePickedZip(_ urls: [URL]) {
-        guard let url = urls.first else { return }
-        filesSheetShowsMissingBanner = false
-        store.startImport(from: url)
-        // Affiche la progression (décompression + shaders) dès que le
-        // sélecteur Fichiers a fini de se refermer.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-            guard let self, self.route == .launcher else { return }
-            self.showFilesSheet = true
-        }
-    }
-
-    /// Depuis l'écran « ZIP & fichiers du jeu » : referme la feuille puis
-    /// ouvre le sélecteur Fichiers (un seul `.fileImporter` dans l'app).
-    func chooseZipFromFilesSheet() {
-        showFilesSheet = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
-            guard let self, self.route == .launcher else { return }
-            self.showZipImporter = true
-        }
-    }
-
-    func openFiles(highlightMissing: Bool = false) {
-        store.refresh()
-        filesSheetShowsMissingBanner = highlightMissing
-        showFilesSheet = true
     }
 
     func quitToLauncher() {
         input.clearAll()
-        route = .launcher
+        routeStack = [.launcher]
         store.refresh()
     }
 
-    /// Lance la partie depuis l'écran d'import une fois les fichiers prêts.
-    func launchGameIfReady() {
+    /// Ouvre la session de jeu si les fichiers sont prêts. Retourne `false`
+    /// sinon (il faut d'abord importer / réparer les fichiers).
+    @discardableResult
+    func openGameIfReady() -> Bool {
         store.refresh()
-        guard store.status == .ready else { return }
+        guard store.status == .ready else { return false }
         input.clearAll()
-        route = .game
+        routeStack = [.launcher, .game]
+        return true
+    }
+
+    // MARK: - Premier lancement
+
+    /// Premier lancement sans données installées : ouvre l'écran d'import et
+    /// le sélecteur Fichiers pour choisir le ZIP ou le dossier du jeu (une
+    /// seule fois par installation de l'app).
+    func autoPromptSourceIfNeeded() {
+        guard route == .launcher,
+              !showSourceImporter,
+              !store.install.isBusy,
+              store.status != .ready,
+              !defaults.bool(forKey: autoPromptKey) else { return }
+        defaults.set(true, forKey: autoPromptKey)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self] in
+            guard let self,
+                  self.route == .launcher,
+                  !self.showSourceImporter,
+                  !self.store.install.isBusy,
+                  self.store.status != .ready else { return }
+            Haptics.select()
+            self.openImporter()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                guard let self, self.route == .importer, !self.store.install.isBusy else { return }
+                self.showSourceImporter = true
+            }
+        }
+    }
+
+    // MARK: - Sélecteur de source (ZIP ou dossier)
+
+    /// Ouvre le sélecteur Fichiers (ZIP ou dossier du jeu).
+    func chooseSourceFromImporter() {
+        guard !store.install.isBusy else { return }
+        showSourceImporter = true
+    }
+
+    /// Source choisie dans Fichiers : identifie les fichiers du catalogue,
+    /// mémorise le marque-page et affiche l'écran de sélection / stockage.
+    func handlePickedSource(_ urls: [URL]) {
+        guard let url = urls.first else { return }
+        store.stageSource(url: url)
+        if route != .importer {
+            routeStack.append(.importer)
+        }
     }
 }

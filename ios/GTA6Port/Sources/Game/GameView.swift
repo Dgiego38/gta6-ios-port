@@ -13,13 +13,16 @@ struct GameView: View {
 
     @State private var stats = RenderStats()
     @State private var paused = false
-    @State private var showSettings = false
     @State private var elapsed: Int = 0
     @State private var paletteIndex = 0
 
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var chip: ChipInfo { DeviceCapabilities.shared.chip }
+
+    /// Vrai seulement quand l'écran de jeu est au premier plan (pas sous les
+    /// réglages ouverts depuis la pause).
+    private var isActive: Bool { app.route == .game }
 
     var body: some View {
         ZStack {
@@ -75,13 +78,7 @@ struct GameView: View {
             input.clearAll()
         }
         .onReceive(timer) { _ in
-            if !paused { elapsed += 1 }
-        }
-        .fullScreenCover(isPresented: $showSettings) {
-            SettingsView()
-                .environmentObject(store)
-                .environmentObject(settings)
-                .environmentObject(controllers)
+            if isActive && !paused { elapsed += 1 }
         }
     }
 
@@ -124,7 +121,7 @@ struct GameView: View {
                 Spacer(minLength: 0)
 
                 GearButton(accent: Palette.gold, size: 36) {
-                    showSettings = true
+                    openSettingsFromPause()
                 }
 
                 if let pad = controllers.primaryPad {
@@ -329,11 +326,12 @@ struct GameView: View {
                         }
                         SecondaryButton(title: "Réglages", systemImage: "slider.horizontal.3",
                                         tint: Palette.gold, compact: true) {
-                            showSettings = true
+                            openSettingsFromPause()
                         }
                     }
-                    SecondaryButton(title: "Quitter vers le launcher", systemImage: "xmark.circle",
+                    SecondaryButton(title: "Quitter vers le menu principal", systemImage: "house.fill",
                                     tint: Palette.bad, compact: true) {
+                        Haptics.select()
                         app.quitToLauncher()
                     }
                 }
@@ -354,6 +352,17 @@ struct GameView: View {
 
     // MARK: Actions
 
+    /// Met la session en pause puis empile l'écran Réglages par-dessus le jeu
+    /// (le bouton Retour ramène à la pause sans quitter l'app).
+    private func openSettingsFromPause() {
+        if !paused {
+            paused = true
+            input.clearAll()
+            Haptics.select()
+        }
+        app.openSettings()
+    }
+
     private func togglePause() {
         paused.toggle()
         if paused { input.clearAll() }
@@ -361,11 +370,12 @@ struct GameView: View {
     }
 
     private func handleMenu(_ command: MenuCommand) {
+        guard isActive else { return }
         switch command {
         case .menu:
-            if !showSettings { togglePause() }
+            togglePause()
         case .cancel:
-            if paused && !showSettings { togglePause() }
+            if paused { togglePause() }
         default:
             break
         }

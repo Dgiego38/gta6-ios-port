@@ -5,10 +5,10 @@ import UIKit
 /// « À propos & diagnostic » : puce/GPU Metal, thermie, mémoire, session et
 /// manettes — deux colonnes, sans défilement.
 struct AboutView: View {
+    @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var store: GameDataStore
     @EnvironmentObject private var controllers: ControllerManager
     @EnvironmentObject private var settings: SettingsStore
-    @Environment(\.dismiss) private var dismiss
 
     @State private var probeResult: String?
 
@@ -18,7 +18,11 @@ struct AboutView: View {
         MenuScaffold(title: "À propos & diagnostic",
                      subtitle: "GTA6 iOS Port V\(Bundle.main.appVersion) • portage non officiel, non affilié à Rockstar Games / Take-Two",
                      accent: Palette.neon,
-                     onClose: { dismiss() }) {
+                     backTitle: "MENU PRINCIPAL",
+                     onBack: {
+                         Haptics.tap()
+                         app.goBack()
+                     }) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(spacing: 8) {
                     deviceCard

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Lanceur paysage : héros + gros bouton d'action à gauche, menu et manette à
-/// droite. Premier lancement : demande le ZIP du jeu et ouvre le sélecteur
-/// Fichiers (décompression directe + recompilation des shaders pour iPhone).
+/// Lanceur paysage : identité + action principale à gauche, menu clair à
+/// droite. Premier lancement : ouvre l'écran d'import et le sélecteur Fichiers
+/// (ZIP ou dossier du jeu), puis l'utilisateur choisit ce qu'il veut garder.
 /// Aucun défilement : chaque écran tient dans la hauteur utile en paysage.
 struct LauncherView: View {
     @EnvironmentObject private var app: AppModel
@@ -19,62 +19,73 @@ struct LauncherView: View {
     var body: some View {
         ZStack {
             AppBackground()
-            HStack(alignment: .center, spacing: 16) {
-                heroPane
-                menuPane
+            GeometryReader { geo in
+                let menuWidth = min(336, max(268, geo.size.width * 0.42))
+                VStack(spacing: 7) {
+                    topBar
+                    HStack(alignment: .top, spacing: 14) {
+                        heroColumn
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        menuColumn
+                            .frame(width: menuWidth)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                    }
+                    footer
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 8)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 8)
-        }
-        .fullScreenCover(isPresented: $app.showFilesSheet) {
-            GameFilesView()
-                .environmentObject(app)
-                .environmentObject(store)
-                .environmentObject(settings)
-                .environmentObject(controllers)
-        }
-        .fullScreenCover(isPresented: $app.showSettingsSheet) {
-            SettingsView()
-                .environmentObject(store)
-                .environmentObject(settings)
-                .environmentObject(controllers)
-        }
-        .fullScreenCover(isPresented: $app.showAboutSheet) {
-            AboutView()
-                .environmentObject(store)
-                .environmentObject(controllers)
-                .environmentObject(settings)
         }
         .onAppear {
             controllers.onMenuCommand = handleMenu
             selection = 0
             appear = true
+            store.refresh()
         }
         .onDisappear {
             controllers.onMenuCommand = nil
         }
     }
 
+    // MARK: - Barre supérieure
+
+    private var topBar: some View {
+        HStack(spacing: 7) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(LinearGradient(colors: [Palette.neon, Palette.gold],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 24, height: 24)
+                Image(systemName: "bolt.fill")
+                    .font(.system(size: 11, weight: .black))
+                    .foregroundStyle(Color.black.opacity(0.85))
+            }
+            Text("GTA VI")
+                .font(.system(size: 13, weight: .black, design: .rounded))
+                .tracking(1.0)
+                .foregroundStyle(Palette.text)
+            StatusPill(text: "iOS PORT V\(Bundle.main.appVersion)", color: Palette.neon)
+            Spacer(minLength: 4)
+            StatusPill(text: "\(chip.chipName) • \(chip.gpuFamily)", color: Palette.cyan, icon: "cpu")
+            StatusPill(text: store.status.label, color: storeStatusColor, icon: storeStatusIcon)
+        }
+        .frame(height: 26)
+        .opacity(appear ? 1 : 0)
+    }
+
     // MARK: - Colonne gauche (héros + action principale)
 
-    private var heroPane: some View {
+    private var heroColumn: some View {
         VStack(alignment: .leading, spacing: 5) {
-            // Ligne 1 : identité + état d'installation (jamais tronqué).
-            HStack(spacing: 5) {
-                StatusPill(text: "iOS PORT", color: Palette.neon)
-                StatusPill(text: "V\(Bundle.main.appVersion)", color: Palette.textDim)
-                Spacer(minLength: 4)
-                StatusPill(text: store.status.label, color: storeStatusColor, icon: storeStatusIcon)
-            }
-
             Spacer(minLength: 0)
 
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
                 Text("GTA")
-                    .font(.system(size: 56, weight: .black, design: .rounded))
+                    .font(.system(size: 54, weight: .black, design: .rounded))
                     .foregroundStyle(Palette.text)
                 Text("VI")
-                    .font(.system(size: 56, weight: .black, design: .rounded))
+                    .font(.system(size: 54, weight: .black, design: .rounded))
                     .foregroundStyle(
                         LinearGradient(colors: [Palette.neon, Palette.gold],
                                        startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -89,70 +100,77 @@ struct LauncherView: View {
                 .font(.system(size: 10.5, weight: .semibold))
                 .foregroundStyle(Palette.textDim)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.68)
 
-            Spacer(minLength: 0)
+            Spacer(minLength: 4)
 
             Button(action: primaryAction) {
                 HStack(spacing: 11) {
-                    Image(systemName: primaryIcon)
-                        .font(.system(size: 19, weight: .black))
-                        .frame(width: 24)
+                    ZStack {
+                        Circle().fill(Color.black.opacity(0.16))
+                        Image(systemName: primaryIcon)
+                            .font(.system(size: 17, weight: .black))
+                    }
+                    .frame(width: 38, height: 38)
+
                     VStack(alignment: .leading, spacing: 0) {
                         Text(primaryTitle)
-                            .font(.system(size: 21, weight: .black, design: .rounded))
-                            .tracking(1.0)
+                            .font(.system(size: 20, weight: .black, design: .rounded))
+                            .tracking(0.8)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.62)
+                            .minimumScaleFactor(0.6)
                         Text(primarySubtitle)
-                            .font(.system(size: 10, weight: .semibold))
-                            .opacity(0.8)
+                            .font(.system(size: 10, weight: .bold))
+                            .opacity(0.82)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.68)
+                            .minimumScaleFactor(0.66)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: primaryChevron)
                         .font(.system(size: 14, weight: .black))
-                        .opacity(0.8)
+                        .opacity(0.85)
                 }
-                .foregroundStyle(Color.black.opacity(0.9))
-                .padding(.horizontal, 15)
-                .padding(.vertical, 10)
+                .foregroundStyle(Color.black.opacity(0.90))
+                .padding(.horizontal, 13)
+                .padding(.vertical, 9)
                 .frame(maxWidth: .infinity)
                 .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(LinearGradient(colors: [Palette.neon,
-                                                     Color(red: 1.0, green: 0.32, blue: 0.42)],
-                                             startPoint: .topLeading,
-                                             endPoint: .bottomTrailing))
+                    RoundedRectangle(cornerRadius: 19, style: .continuous)
+                        .fill(LinearGradient(colors: store.status == .ready
+                                             ? [Palette.ok, Palette.cyan]
+                                             : [Palette.neon, Color(red: 1.0, green: 0.52, blue: 0.48)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(selection == 0 ? Color.white.opacity(0.85) : .clear, lineWidth: 2)
+                    RoundedRectangle(cornerRadius: 19, style: .continuous)
+                        .stroke(selection == 0 ? Color.white.opacity(0.85) : Color.white.opacity(0.12),
+                                lineWidth: selection == 0 ? 2 : 1)
                 )
-                .shadow(color: Palette.neon.opacity(0.38), radius: 16, y: 5)
+                .shadow(color: (store.status == .ready ? Palette.ok : Palette.neon).opacity(0.34),
+                        radius: 16, y: 5)
                 .scaleEffect(selection == 0 ? 1.012 : 1.0)
                 .animation(.spring(response: 0.25, dampingFraction: 0.8), value: selection)
             }
             .buttonStyle(.plain)
 
-            if store.install.isBusy || (store.install.isFinished && store.status != .ready) {
+            if store.install.isBusy || store.install.isFinished {
                 progressStrip
             }
 
+            Spacer(minLength: 4)
+
             HStack(spacing: 5) {
-                StatusPill(text: "PRESET \(settings.preset.name.uppercased())\(settings.isAutomaticPreset ? " · AUTO" : "")",
-                           color: Palette.cyan)
-                StatusPill(text: controllers.primaryPad?.family.title.uppercased() ?? "TACTILE",
-                           color: controllers.primaryPad == nil ? Palette.textDim : Palette.ok)
-                Spacer(minLength: 0)
+                InfoTile(title: "Archives",
+                         value: store.status == .ready ? "\(store.files.count)" : "—",
+                         tint: Palette.cyan)
+                InfoTile(title: "Données",
+                         value: store.status == .ready ? Format.bytes(store.presentBytes) : "aucune",
+                         tint: Palette.text)
+                InfoTile(title: "Shaders iPhone",
+                         value: store.shadersCurrent ? "OK" : "à compiler",
+                         tint: store.shadersCurrent ? Palette.ok : Palette.gold)
             }
-
-            Spacer(minLength: 0)
-
-            footer
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .opacity(appear ? 1 : 0)
         .offset(y: appear ? 0 : 8)
         .animation(.easeOut(duration: 0.3), value: appear)
@@ -170,18 +188,19 @@ struct LauncherView: View {
                 }
             }
             .frame(height: 5)
-            Text("\(Int(store.install.fraction * 100)) % • \(store.install.title)")
+            Text("\(Int(store.install.fraction * 100)) % • \(store.install.title) — toucher pour le détail")
                 .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                 .foregroundStyle(Palette.cyan)
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.72)
         }
     }
 
     private var primaryTitle: String {
         if store.status == .ready { return "JOUER" }
-        if store.install.isBusy { return "INSTALLATION EN COURS" }
-        return "INSTALLER LE JEU"
+        if store.install.isBusy { return "IMPORT EN COURS" }
+        if case .incomplete = store.status { return "RÉPARER L'INSTALLATION" }
+        return "IMPORTER LE JEU"
     }
 
     private var primarySubtitle: String {
@@ -190,12 +209,12 @@ struct LauncherView: View {
             return "Lancer la session • \(Format.bytes(store.presentBytes)) • \(preset)"
         }
         if store.install.isBusy {
-            return "\(Int(store.install.fraction * 100)) % • toucher pour le détail"
+            return "\(Int(store.install.fraction * 100)) % • \(store.install.title)"
         }
-        if let source = store.zipSource {
-            return "Choisir un ZIP • mémorisé : \(source.name)"
+        if let source = store.source {
+            return "\(source.name) • choisir ce qu'on garde et vérifier la place"
         }
-        return "Choisir le ZIP du jeu dans Fichiers"
+        return "Choisir un ZIP ou un dossier, puis ce qu'on garde"
     }
 
     private var primaryIcon: String {
@@ -206,7 +225,6 @@ struct LauncherView: View {
 
     private var primaryChevron: String {
         if store.status == .ready { return "chevron.right.2" }
-        if store.install.isBusy { return "chevron.right" }
         return "chevron.right"
     }
 
@@ -230,29 +248,34 @@ struct LauncherView: View {
     }
 
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Divider().overlay(Palette.stroke)
-            if let pad = controllers.primaryPad {
-                let g = pad.family.glyphs
-                HStack(spacing: 10) {
+        VStack(spacing: 4) {
+            Rectangle().fill(Palette.stroke).frame(height: 1)
+            HStack(spacing: 10) {
+                if let pad = controllers.primaryPad {
+                    let g = pad.family.glyphs
                     hint(g.dpad, "Naviguer")
                     hint(g.confirm, "Sélectionner")
-                    hint(g.menu, "Fichiers")
-                    Spacer(minLength: 0)
+                    hint(g.menu, "Importer")
+                } else {
+                    Text("Tout est tactile • branchez une manette pour les hints")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(Palette.textFaint)
+                        .lineLimit(1)
                 }
-            } else {
-                Text("Navigation tactile • branchez une manette pour les hints")
-                    .font(.system(size: 9.5))
+                Spacer(minLength: 0)
+                Text("PAYSAGE • SANS DÉFILEMENT")
+                    .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+                    .tracking(1.1)
                     .foregroundStyle(Palette.textFaint)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
             }
         }
+        .frame(height: 22)
     }
 
     private func hint(_ glyph: String, _ label: String) -> some View {
         HStack(spacing: 4) {
-            GlyphBadge(glyph: glyph, size: 20)
+            GlyphBadge(glyph: glyph, size: 19)
             Text(label)
                 .font(.system(size: 9.5, weight: .medium))
                 .foregroundStyle(Palette.textDim)
@@ -262,54 +285,55 @@ struct LauncherView: View {
 
     // MARK: - Colonne droite (menu + manette)
 
-    private var menuPane: some View {
+    private var menuColumn: some View {
         VStack(spacing: 6) {
             HStack(spacing: 8) {
                 Text("MENU")
                     .font(.system(size: 10, weight: .heavy, design: .rounded))
-                    .tracking(1.5)
+                    .tracking(1.6)
                     .foregroundStyle(Palette.textFaint)
                 Spacer(minLength: 0)
                 Text(chip.modelName)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
                     .foregroundStyle(Palette.textDim)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                GearButton(accent: Palette.gold, size: 34) {
-                    selection = 2
-                    app.showSettingsSheet = true
-                }
+                    .minimumScaleFactor(0.68)
             }
+            .frame(height: 18)
 
-            MenuButton(title: "ZIP & FICHIERS DU JEU",
+            MenuButton(title: "JEU & FICHIERS",
                        subtitle: filesSubtitle,
-                       systemImage: "doc.zipper",
+                       systemImage: "square.stack.3d.down.right.fill",
                        accent: Palette.cyan,
                        highlighted: selection == 1) {
                 selection = 1
-                app.openFiles(highlightMissing: store.status != .ready)
+                Haptics.select()
+                app.openImporter()
             }
+
             MenuButton(title: "RÉGLAGES",
-                       subtitle: "Graphismes par puce, tactile, HUD, haptique",
+                       subtitle: "Graphismes par puce, tactile, manette, HUD",
                        systemImage: "slider.horizontal.3",
                        accent: Palette.gold,
                        highlighted: selection == 2) {
                 selection = 2
-                app.showSettingsSheet = true
+                Haptics.select()
+                app.openSettings()
             }
+
             MenuButton(title: "À PROPOS & DIAGNOSTIC",
-                       subtitle: "Puce, GPU Metal, thermie, manettes, mémoire",
+                       subtitle: "Puce Metal, thermie, mémoire, manettes",
                        systemImage: "waveform.path.ecg",
                        accent: Palette.neon,
                        highlighted: selection == 3) {
                 selection = 3
-                app.showAboutSheet = true
+                Haptics.select()
+                app.openAbout()
             }
 
             ControllerSummaryCard(compact: true)
             Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .opacity(appear ? 1 : 0)
         .offset(y: appear ? 0 : 8)
         .animation(.easeOut(duration: 0.3).delay(0.06), value: appear)
@@ -323,15 +347,16 @@ struct LauncherView: View {
         case .ready:
             return "Installé • \(Format.bytes(store.presentBytes)) • shaders \(store.shadersCurrent ? "OK" : "à compiler")"
         case .noManifest:
-            return store.zipSource == nil
-                ? "Choisir le ZIP du jeu (.zip) dans Fichiers"
-                : "ZIP mémorisé : \(store.zipSource?.name ?? "")"
+            if let source = store.source {
+                return "Source prête : \(source.name) (\(source.matchedFileCount) fichiers reconnus)"
+            }
+            return "Choisir un ZIP ou un dossier du jeu dans Fichiers"
         case .incomplete(let missing, _):
-            return "\(missing) archive(s) manquante(s) — relancer l'import"
+            return "\(missing) archive(s) manquante(s) — réimporter"
         case .verifying:
             return "Vérification SHA-256 en cours…"
         case .corrupt:
-            return "Archive corrompue ou manifeste illisible"
+            return "Manifeste illisible ou archive corrompue"
         case .unknown:
             return "État inconnu — toucher pour vérifier"
         }
@@ -341,37 +366,32 @@ struct LauncherView: View {
 
     private func primaryAction() {
         if store.status == .ready {
-            guard app.requestPlay() else {
+            if app.openGameIfReady() {
                 Haptics.select()
-                return
             }
-            Haptics.select()
-            app.route = .game
-        } else if store.install.isBusy {
-            Haptics.tap()
-            app.openFiles()
         } else {
             Haptics.select()
-            app.beginInstallFlow()
+            app.openImporter()
         }
     }
 
     private func handleMenu(_ command: MenuCommand) {
-        guard !app.showFilesSheet, !app.showSettingsSheet, !app.showAboutSheet else {
-            return
-        }
+        guard app.route == .launcher else { return }
         switch command {
         case .up:
             selection = (selection - 1 + items.count) % items.count
+            Haptics.tap()
         case .down:
             selection = (selection + 1) % items.count
+            Haptics.tap()
         case .confirm:
             activate(selection)
         case .cancel:
             break
         case .menu:
             selection = 1
-            app.openFiles(highlightMissing: store.status != .ready)
+            Haptics.select()
+            app.openImporter()
         case .left, .right, .options:
             break
         }
@@ -382,11 +402,14 @@ struct LauncherView: View {
         case .play:
             primaryAction()
         case .files:
-            app.openFiles(highlightMissing: store.status != .ready)
+            Haptics.select()
+            app.openImporter()
         case .settings:
-            app.showSettingsSheet = true
+            Haptics.select()
+            app.openSettings()
         case .about:
-            app.showAboutSheet = true
+            Haptics.select()
+            app.openAbout()
         }
     }
 }

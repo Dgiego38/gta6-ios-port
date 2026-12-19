@@ -3,19 +3,19 @@ import SwiftUI
 // MARK: - Palette
 
 enum Palette {
-    static let bg        = Color(red: 0.043, green: 0.047, blue: 0.063)
-    static let bgDeep    = Color(red: 0.020, green: 0.024, blue: 0.035)
-    static let surface   = Color(red: 0.086, green: 0.094, blue: 0.118)
-    static let surfaceHi = Color(red: 0.125, green: 0.137, blue: 0.169)
-    static let stroke    = Color.white.opacity(0.08)
-    static let neon      = Color(red: 1.000, green: 0.420, blue: 0.620) // rose néon
-    static let cyan      = Color(red: 0.360, green: 0.850, blue: 0.980)
-    static let gold      = Color(red: 1.000, green: 0.780, blue: 0.360)
-    static let ok        = Color(red: 0.290, green: 0.850, blue: 0.560)
+    static let bg        = Color(red: 0.047, green: 0.051, blue: 0.074)
+    static let bgDeep    = Color(red: 0.016, green: 0.020, blue: 0.035)
+    static let surface   = Color(red: 0.082, green: 0.090, blue: 0.125)
+    static let surfaceHi = Color(red: 0.120, green: 0.132, blue: 0.180)
+    static let stroke    = Color.white.opacity(0.10)
+    static let neon      = Color(red: 1.000, green: 0.360, blue: 0.580) // rose néon
+    static let cyan      = Color(red: 0.320, green: 0.840, blue: 1.000)
+    static let gold      = Color(red: 1.000, green: 0.760, blue: 0.340)
+    static let ok        = Color(red: 0.300, green: 0.860, blue: 0.580)
     static let warn      = Color(red: 1.000, green: 0.700, blue: 0.250)
-    static let bad       = Color(red: 1.000, green: 0.380, blue: 0.380)
+    static let bad       = Color(red: 1.000, green: 0.400, blue: 0.400)
     static let text      = Color.white
-    static let textDim   = Color.white.opacity(0.62)
+    static let textDim   = Color.white.opacity(0.64)
     static let textFaint = Color.white.opacity(0.38)
 }
 
@@ -24,25 +24,20 @@ enum Palette {
 struct AppBackground: View {
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Palette.bgDeep, Palette.bg],
-                           startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [Palette.bgDeep, Palette.bg, Palette.bgDeep],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
 
-            Circle()
-                .fill(Palette.neon.opacity(0.16))
-                .frame(width: 520, height: 520)
-                .blur(radius: 130)
-                .offset(x: -160, y: -280)
+            RadialGradient(colors: [Palette.neon.opacity(0.20), .clear],
+                           center: .init(x: 0.08, y: 0.05),
+                           startRadius: 10, endRadius: 420)
 
-            Circle()
-                .fill(Palette.cyan.opacity(0.12))
-                .frame(width: 460, height: 460)
-                .blur(radius: 140)
-                .offset(x: 180, y: 320)
+            RadialGradient(colors: [Palette.cyan.opacity(0.16), .clear],
+                           center: .init(x: 0.95, y: 0.95),
+                           startRadius: 10, endRadius: 400)
 
-            // Grille discrète façon sunstrip
             GeometryReader { geo in
                 Path { p in
-                    let step: CGFloat = 44
+                    let step: CGFloat = 48
                     var x: CGFloat = 0
                     while x <= geo.size.width {
                         p.move(to: CGPoint(x: x, y: 0))
@@ -56,17 +51,18 @@ struct AppBackground: View {
                         y += step
                     }
                 }
-                .stroke(Color.white.opacity(0.022), lineWidth: 0.5)
+                .stroke(Color.white.opacity(0.018), lineWidth: 0.5)
             }
         }
         .ignoresSafeArea()
     }
 }
 
-// MARK: - Composants
+// MARK: - Surfaces
 
 struct Card<Content: View>: View {
     var padding: CGFloat = 12
+    var accent: Color = Palette.neon
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -74,12 +70,20 @@ struct Card<Content: View>: View {
             .padding(padding)
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Palette.surface.opacity(0.92))
+                    .fill(
+                        LinearGradient(colors: [Palette.surfaceHi.opacity(0.72), Palette.surface.opacity(0.92)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(Palette.stroke, lineWidth: 1)
+                    .stroke(
+                        LinearGradient(colors: [Color.white.opacity(0.16), accent.opacity(0.18), Color.white.opacity(0.04)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        lineWidth: 1
+                    )
             )
+            .shadow(color: Color.black.opacity(0.35), radius: 10, y: 4)
     }
 }
 
@@ -89,12 +93,12 @@ struct StatusPill: View {
     var icon: String? = nil
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             if let icon {
-                Image(systemName: icon).font(.system(size: 9.5, weight: .bold))
+                Image(systemName: icon).font(.system(size: 9, weight: .bold))
             }
             Text(text)
-                .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                .font(.system(size: 10, weight: .heavy, design: .rounded))
                 .tracking(0.4)
                 .lineLimit(1)
                 .minimumScaleFactor(0.68)
@@ -104,13 +108,13 @@ struct StatusPill: View {
         .padding(.vertical, 3.5)
         .background(
             Capsule().fill(color.opacity(0.14))
-                .overlay(Capsule().stroke(color.opacity(0.35), lineWidth: 1))
+                .overlay(Capsule().stroke(color.opacity(0.38), lineWidth: 1))
         )
     }
 }
 
-/// Bouton de menu compact (icône + titre + sous-titre), pensé pour tenir en
-/// paysage sans défilement.
+/// Bouton de menu principal (icône + titre + sous-titre + chevron), compact
+/// pour tenir en paysage sans défilement.
 struct MenuButton: View {
     let title: String
     let subtitle: String
@@ -124,45 +128,54 @@ struct MenuButton: View {
         Button(action: action) {
             HStack(spacing: 11) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(accent.opacity(highlighted ? 0.28 : 0.14))
-                        .frame(width: 38, height: 38)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(
+                            LinearGradient(colors: [accent.opacity(0.34), accent.opacity(0.14)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                        )
+                        .frame(width: 40, height: 40)
                     Image(systemName: systemImage)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(accent)
                 }
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .font(.system(size: 14, weight: .heavy, design: .rounded))
                         .foregroundStyle(Palette.text)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.78)
                     Text(subtitle)
-                        .font(.system(size: 10.5, weight: .medium))
+                        .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(Palette.textDim)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.68)
+                        .minimumScaleFactor(0.66)
                 }
 
                 Spacer(minLength: 4)
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Palette.textFaint)
+                    .font(.system(size: 12, weight: .black))
+                    .foregroundStyle(highlighted ? accent : Palette.textFaint)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .background(
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(highlighted ? Palette.surfaceHi : Palette.surface.opacity(0.85))
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(
+                        LinearGradient(colors: highlighted
+                                       ? [accent.opacity(0.20), Palette.surfaceHi]
+                                       : [Palette.surfaceHi.opacity(0.80), Palette.surface.opacity(0.88)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .stroke(highlighted ? accent.opacity(0.65) : Palette.stroke,
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(highlighted ? accent.opacity(0.75) : Palette.stroke,
                             lineWidth: highlighted ? 1.6 : 1)
             )
-            .shadow(color: highlighted ? accent.opacity(0.25) : .clear, radius: 12)
+            .shadow(color: highlighted ? accent.opacity(0.22) : Color.black.opacity(0.2),
+                    radius: highlighted ? 12 : 5, y: 3)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -190,12 +203,15 @@ struct GearButton: View {
     }
 }
 
-/// En-tête commun des écrans pleine page : titre + sous-titre + bouton Fermer.
+/// En-tête commun des écrans : bouton Retour bien visible + titre + sous-titre.
+/// Le contenu est borné à la hauteur utile : aucun défilement, rien ne peut
+/// repousser l'en-tête hors de l'écran.
 struct MenuScaffold<Content: View>: View {
     let title: String
     var subtitle: String = ""
     var accent: Color = Palette.neon
-    let onClose: () -> Void
+    var backTitle: String = "MENU PRINCIPAL"
+    let onBack: () -> Void
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -204,63 +220,60 @@ struct MenuScaffold<Content: View>: View {
             GeometryReader { geo in
                 let width = geo.size.width
                 let height = geo.size.height
-                // Hauteur du contenu fixée par le parent : un écran trop haut
-                // ne peut plus repousser l'en-tête hors de l'écran.
-                let contentHeight = max(0, height - 56)
+                let contentHeight = max(0, height - 62)
                 VStack(spacing: 8) {
                     HStack(spacing: 10) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(accent.opacity(0.16))
-                                .frame(width: 32, height: 32)
-                            Image(systemName: "gearshape.fill")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(accent)
+                        Button(action: onBack) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "chevron.left")
+                                    .font(.system(size: 11, weight: .black))
+                                Text(backTitle)
+                                    .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                                    .tracking(0.5)
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(Palette.text)
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 8)
+                            .background(
+                                Capsule().fill(
+                                    LinearGradient(colors: [accent.opacity(0.26), Palette.surfaceHi],
+                                                   startPoint: .leading, endPoint: .trailing)
+                                )
+                            )
+                            .overlay(Capsule().stroke(accent.opacity(0.55), lineWidth: 1.2))
                         }
+                        .buttonStyle(.plain)
+                        .fixedSize()
+                        .accessibilityLabel("Retour")
+
                         VStack(alignment: .leading, spacing: 1) {
                             Text(title.uppercased())
-                                .font(.system(size: 14.5, weight: .black, design: .rounded))
-                                .tracking(1.1)
+                                .font(.system(size: 15, weight: .black, design: .rounded))
+                                .tracking(1.2)
                                 .foregroundStyle(Palette.text)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.75)
+                                .minimumScaleFactor(0.72)
                             if !subtitle.isEmpty {
                                 Text(subtitle)
                                     .font(.system(size: 10, weight: .medium))
                                     .foregroundStyle(Palette.textDim)
                                     .lineLimit(1)
-                                    .minimumScaleFactor(0.7)
+                                    .minimumScaleFactor(0.66)
                             }
                         }
                         .layoutPriority(1)
-                        Spacer(minLength: 6)
-                        Button(action: onClose) {
-                            HStack(spacing: 5) {
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 10, weight: .black))
-                                Text("FERMER")
-                                    .font(.system(size: 10.5, weight: .heavy, design: .rounded))
-                                    .tracking(0.5)
-                                    .lineLimit(1)
-                            }
-                            .foregroundStyle(Palette.neon)
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 7)
-                            .background(Capsule().fill(Palette.neon.opacity(0.12)))
-                            .overlay(Capsule().stroke(Palette.neon.opacity(0.38), lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                        .fixedSize()
+                        Spacer(minLength: 0)
                     }
-                    .frame(height: 34)
+                    .frame(height: 40)
 
                     content
-                        .frame(width: max(0, width - 36),
+                        .frame(width: max(0, width - 32),
                                height: contentHeight,
                                alignment: .topLeading)
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 6)
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
                 .padding(.bottom, 8)
                 .frame(width: width, height: height, alignment: .top)
             }
@@ -280,24 +293,29 @@ struct PrimaryButton: View {
             HStack(spacing: 10) {
                 if let systemImage {
                     Image(systemName: systemImage)
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.system(size: 16, weight: .black))
                 }
                 Text(title)
-                    .font(.system(size: 17, weight: .heavy, design: .rounded))
-                    .tracking(0.4)
+                    .font(.system(size: 16, weight: .black, design: .rounded))
+                    .tracking(0.5)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.68)
             }
-            .foregroundStyle(Color.black.opacity(0.88))
+            .foregroundStyle(Color.black.opacity(0.90))
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 13)
+            .padding(.vertical, 12)
+            .padding(.horizontal, 10)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(LinearGradient(colors: [tint, tint.opacity(0.78)],
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(LinearGradient(colors: [tint, tint.opacity(0.74)],
                                          startPoint: .topLeading,
                                          endPoint: .bottomTrailing))
             )
-            .shadow(color: tint.opacity(0.35), radius: 18, y: 6)
+            .overlay(
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .stroke(Color.white.opacity(0.28), lineWidth: 1)
+            )
+            .shadow(color: tint.opacity(0.32), radius: 14, y: 5)
         }
         .buttonStyle(.plain)
     }
@@ -312,26 +330,26 @@ struct SecondaryButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 if let systemImage {
                     Image(systemName: systemImage)
-                        .font(.system(size: compact ? 12 : 14, weight: .semibold))
+                        .font(.system(size: compact ? 11 : 14, weight: .bold))
                 }
                 Text(title)
-                    .font(.system(size: compact ? 12 : 14, weight: .semibold, design: .rounded))
+                    .font(.system(size: compact ? 11.5 : 14, weight: .bold, design: .rounded))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .minimumScaleFactor(0.7)
             }
             .foregroundStyle(tint)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, compact ? 8 : 11)
+            .padding(.vertical, compact ? 7 : 10)
             .padding(.horizontal, 6)
             .background(
-                RoundedRectangle(cornerRadius: compact ? 11 : 14, style: .continuous)
-                    .fill(tint.opacity(0.10))
+                RoundedRectangle(cornerRadius: compact ? 10 : 14, style: .continuous)
+                    .fill(tint.opacity(0.12))
                     .overlay(
-                        RoundedRectangle(cornerRadius: compact ? 11 : 14, style: .continuous)
-                            .stroke(tint.opacity(0.35), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: compact ? 10 : 14, style: .continuous)
+                            .stroke(tint.opacity(0.40), lineWidth: 1)
                     )
             )
         }
@@ -344,8 +362,8 @@ struct SectionTitle: View {
     var body: some View {
         Text(text.uppercased())
             .font(.system(size: 10, weight: .heavy, design: .rounded))
-            .tracking(1.4)
-            .foregroundStyle(Palette.textFaint)
+            .tracking(1.3)
+            .foregroundStyle(Palette.textDim)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -402,7 +420,11 @@ struct InfoTile: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Palette.surfaceHi)
+                .fill(Palette.surfaceHi.opacity(0.85))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .stroke(Color.white.opacity(0.06), lineWidth: 1)
+                )
         )
     }
 }
@@ -420,9 +442,9 @@ struct SidebarRow: View {
         Button(action: action) {
             HStack(spacing: 9) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(accent.opacity(selected ? 0.26 : 0.12))
-                        .frame(width: 30, height: 30)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(accent.opacity(selected ? 0.30 : 0.12))
+                        .frame(width: 31, height: 31)
                     Image(systemName: systemImage)
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(accent)
@@ -449,13 +471,18 @@ struct SidebarRow: View {
             .padding(.horizontal, 9)
             .padding(.vertical, 7)
             .background(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(selected ? Palette.surfaceHi : Palette.surface.opacity(0.72))
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(
+                        LinearGradient(colors: selected
+                                       ? [accent.opacity(0.22), Palette.surfaceHi]
+                                       : [Palette.surfaceHi.opacity(0.65), Palette.surface.opacity(0.75)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .stroke(selected ? accent.opacity(0.6) : Palette.stroke,
-                            lineWidth: selected ? 1.4 : 1)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(selected ? accent.opacity(0.65) : Palette.stroke,
+                            lineWidth: selected ? 1.5 : 1)
             )
         }
         .buttonStyle(.plain)

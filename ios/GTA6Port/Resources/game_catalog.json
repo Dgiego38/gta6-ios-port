@@ -1,0 +1,571 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T13:27:51Z",
+  "sourceRoot": "D:\\Games\\Grand Theft Auto VI\\game",
+  "totalFiles": 111,
+  "totalBytes": 224001119918,
+  "audioReduced": {
+    "path": "audio.rpf",
+    "reducedAlias": "audio_lite.rpf",
+    "note": "Audio réduit (tools/rebuild_audio_rpf.py) : sans radios, musique, dispatch ni dialogues des piétons."
+  },
+  "groups": [
+    {
+      "id": "core",
+      "title": "Monde & moteur",
+      "subtitle": "Niveaux, data, shaders, textures, scripts — indispensables",
+      "icon": "cpu.fill",
+      "required": true,
+      "defaultOn": true,
+      "files": [
+        {
+          "path": "levels.rpf",
+          "size": 76155065056
+        },
+        {
+          "path": "data.rpf",
+          "size": 481544304
+        },
+        {
+          "path": "shaders.rpf",
+          "size": 411695600
+        },
+        {
+          "path": "textures.rpf",
+          "size": 192585024
+        },
+        {
+          "path": "common.rpf",
+          "size": 6642192
+        },
+        {
+          "path": "script.rpf",
+          "size": 4358960
+        },
+        {
+          "path": "pack/core_restofworld001/core_restofworld001.rpf",
+          "size": 791984
+        },
+        {
+          "path": "appdata0.rpf",
+          "size": 8880
+        }
+      ]
+    },
+    {
+      "id": "audio",
+      "title": "Audio",
+      "subtitle": "Voix, véhicules, ambiances, SFX (audio_lite.rpf préféré s'il est fourni)",
+      "icon": "speaker.wave.2.fill",
+      "required": false,
+      "defaultOn": true,
+      "files": [
+        {
+          "path": "audio.rpf",
+          "size": 28543454672,
+          "aliases": [
+            "audio_lite.rpf"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "story",
+      "title": "Scénario & missions",
+      "subtitle": "pack/story000 — assets de l'histoire",
+      "icon": "book.fill",
+      "required": false,
+      "defaultOn": false,
+      "files": [
+        {
+          "path": "pack/story000/story000.rpf",
+          "size": 20022508672
+        },
+        {
+          "path": "pack/story000/story000_script.rpf",
+          "size": 78023728
+        }
+      ]
+    },
+    {
+      "id": "movies",
+      "title": "Cinématiques",
+      "subtitle": "movies.rpf — cinématiques pré-rendues",
+      "icon": "film.fill",
+      "required": false,
+      "defaultOn": false,
+      "files": [
+        {
+          "path": "movies.rpf",
+          "size": 8832481776
+        }
+      ]
+    },
+    {
+      "id": "navmeshes",
+      "title": "Navigation des PNJ",
+      "subtitle": "navmeshes.rpf — déplacements PNJ/trafic",
+      "icon": "map.fill",
+      "required": false,
+      "defaultOn": false,
+      "files": [
+        {
+          "path": "navmeshes.rpf",
+          "size": 6707512496
+        }
+      ]
+    },
+    {
+      "id": "anim",
+      "title": "Animations",
+      "subtitle": "anim.rpf — animations des personnages",
+      "icon": "figure.walk",
+      "required": false,
+      "defaultOn": false,
+      "files": [
+        {
+          "path": "anim.rpf",
+          "size": 4407626384
+        }
+      ]
+    },
+    {
+      "id": "packs",
+      "title": "Packs divers",
+      "subtitle": "packs.rpf — packs additionnels",
+      "icon": "shippingbox.fill",
+      "required": false,
+      "defaultOn": false,
+      "files": [
+        {
+          "path": "packs.rpf",
+          "size": 4798213264
+        }
+      ]
+    },
+    {
+      "id": "restofworld",
+      "title": "Décor secondaire",
+      "subtitle": "Rest of world — décors hors zone principale",
+      "icon": "globe.europe.africa.fill",
+      "required": false,
+      "defaultOn": false,
+      "files": [
+        {
+          "path": "pack/core_restofworld/core_restofworld.rpf",
+          "size": 1295760752
+        },
+        {
+          "path": "pack/story000_restofworld/story000_restofworld.rpf",
+          "size": 198354992
+        }
+      ]
+    },
+    {
+      "id": "minigames",
+      "title": "Mini-jeux",
+      "subtitle": "Mini-jeux partagés",
+      "icon": "gamecontroller.fill",
+      "required": false,
+      "defaultOn": false,
+      "files": [
+        {
+          "path": "pack/shared_minigame000/shared_minigame000.rpf",
+          "size": 810581008
+        }
+      ]
+    },
+    {
+      "id": "bvh",
+      "title": "Caches BVH4",
+      "subtitle": "Caches d'accélération géométrie (recalculés au chargement)",
+      "icon": "cube.transparent.fill",
+      "required": false,
+      "defaultOn": false,
+      "files": [
+        {
+          "path": "pack/core_bvh4/core_bvh4.rpf",
+          "size": 8297921520
+        },
+        {
+          "path": "pack/shared_minigame000_bvh4/shared_minigame000_bvh4.rpf",
+          "size": 61987040
+        },
+        {
+          "path": "pack/story000_bvh4/story000_bvh4.rpf",
+          "size": 5632
+        }
+      ]
+    },
+    {
+      "id": "platform",
+      "title": "Fichiers Xbox / plateforme",
+      "subtitle": "ttdb, .ttpf, exe, dll, xvd, licences — inutilisables sur iOS",
+      "icon": "xmark.bin.fill",
+      "required": false,
+      "defaultOn": false,
+      "files": [
+        {
+          "path": "data/ttdb/terrain/ttdb_terrain_7_7.ttpf",
+          "size": 2828296704
+        },
+        {
+          "path": "data/ttdb/terrain/ttdb_terrain_2_7.ttpf",
+          "size": 2780145920
+        },
+        {
+          "path": "data/ttdb/terrain/ttdb_terrain_0_7.ttpf",
+          "size": 2775084288
+        },
+        {
+          "path": "data/ttdb/terrain/ttdb_terrain_4_7.ttpf",
+          "size": 2741339648
+        },
+        {
+          "path": "data/ttdb/terrain/ttdb_terrain_1_7.ttpf",
+          "size": 2739444480
+        },
+        {
+          "path": "data/ttdb/terrain/ttdb_terrain_3_7.ttpf",
+          "size": 2718679808
+        },
+        {
+          "path": "data/ttdb/terrain/ttdb_terrain_6_7.ttpf",
+          "size": 2688808960
+        },
+        {
+          "path": "data/ttdb/terrain/ttdb_terrain_5_7.ttpf",
+          "size": 2674379008
+        },
+        {
+          "path": "data/ttdb/terrain/ttdb_terrain_image_based_0_1.ttpf",
+          "size": 1946070528
+        },
+        {
+          "path": "data/ttdb/terrain/ttdb_terrain_image_based_1_1.ttpf",
+          "size": 1890978048
+        },
+        {
+          "path": "data/ttdb/maps/ttdb_maps_5_7.ttpf",
+          "size": 1840029440
+        },
+        {
+          "path": "data/ttdb/maps/ttdb_maps_2_7.ttpf",
+          "size": 1818806528
+        },
+        {
+          "path": "data/ttdb/maps/ttdb_maps_4_7.ttpf",
+          "size": 1791670784
+        },
+        {
+          "path": "data/ttdb/maps/ttdb_maps_3_7.ttpf",
+          "size": 1787349760
+        },
+        {
+          "path": "data/ttdb/maps/ttdb_maps_0_7.ttpf",
+          "size": 1765679616
+        },
+        {
+          "path": "data/ttdb/maps/ttdb_maps_7_7.ttpf",
+          "size": 1755748608
+        },
+        {
+          "path": "data/ttdb/maps/ttdb_maps_1_7.ttpf",
+          "size": 1746187776
+        },
+        {
+          "path": "data/ttdb/maps/ttdb_maps_6_7.ttpf",
+          "size": 1745923072
+        },
+        {
+          "path": "data/ttdb/weapons/ttdb_weapons.ttpf",
+          "size": 1421518080
+        },
+        {
+          "path": "data/ttdb/props/ttdb_props_3_3.ttpf",
+          "size": 1328911616
+        },
+        {
+          "path": "data/ttdb/props/ttdb_props_0_3.ttpf",
+          "size": 1304458240
+        },
+        {
+          "path": "data/ttdb/props/ttdb_props_1_3.ttpf",
+          "size": 1256908800
+        },
+        {
+          "path": "data/ttdb/props/ttdb_props_2_3.ttpf",
+          "size": 1239990784
+        },
+        {
+          "path": "data/ttdb/props/octa_imposters.ttpf",
+          "size": 983620352
+        },
+        {
+          "path": "data/ttdb/peds/ttdb_peds_1_3.ttpf",
+          "size": 965556736
+        },
+        {
+          "path": "data/ttdb/peds/ttdb_peds_3_3.ttpf",
+          "size": 957291520
+        },
+        {
+          "path": "data/ttdb/peds/ttdb_peds_0_3.ttpf",
+          "size": 953116416
+        },
+        {
+          "path": "data/ttdb/peds/ttdb_peds_2_3.ttpf",
+          "size": 937699072
+        },
+        {
+          "path": "data/ttdb/interiors/ttdb_interiors_3_3.ttpf",
+          "size": 900875008
+        },
+        {
+          "path": "data/ttdb/interiors/ttdb_interiors_1_3.ttpf",
+          "size": 898113536
+        },
+        {
+          "path": "data/ttdb/vehicles/ttdb_vehicles_loose_1_1.ttpf",
+          "size": 890206208
+        },
+        {
+          "path": "data/ttdb/interiors/ttdb_interiors_0_3.ttpf",
+          "size": 883202048
+        },
+        {
+          "path": "data/ttdb/interiors/ttdb_interiors_2_3.ttpf",
+          "size": 881431552
+        },
+        {
+          "path": "data/ttdb/ui/ttdb_ui.ttpf",
+          "size": 845115648
+        },
+        {
+          "path": "data/ttdb/vehicles/ttdb_vehicles_loose_0_1.ttpf",
+          "size": 838474496
+        },
+        {
+          "path": "data/ttdb/weapons/weapon_liveries.ttpf",
+          "size": 739758848
+        },
+        {
+          "path": "pack/story000/data/ttdb/maps/ttdb_maps.ttpf",
+          "size": 697378560
+        },
+        {
+          "path": "data/ttdb/peds/decorations_1_3.ttpf",
+          "size": 510001152
+        },
+        {
+          "path": "data/ttdb/peds/decorations_3_3.ttpf",
+          "size": 497391360
+        },
+        {
+          "path": "data/ttdb/peds/decorations_0_3.ttpf",
+          "size": 494316032
+        },
+        {
+          "path": "data/ttdb/peds/decorations_2_3.ttpf",
+          "size": 491507456
+        },
+        {
+          "path": "gameos.xvd",
+          "size": 348069888
+        },
+        {
+          "path": "data/ttdb/vfx/ttdb_vfx.ttpf",
+          "size": 238897664
+        },
+        {
+          "path": "pack/story000/data/ttdb/terrain/ttdb_terrain_image_based.ttpf",
+          "size": 222333440
+        },
+        {
+          "path": "data/ttdb/vehicles/ttdb_vehicles.ttpf",
+          "size": 195418624
+        },
+        {
+          "path": "pack/shared_minigame000/data/ttdb/maps/ttdb_maps.ttpf",
+          "size": 193522176
+        },
+        {
+          "path": "data/ttdb/lighting/lighting.ttpf",
+          "size": 151531776
+        },
+        {
+          "path": "data/ttdb/peds/peds_loose.ttpf",
+          "size": 135676160
+        },
+        {
+          "path": "game_scarlett_master.exe",
+          "size": 120181760
+        },
+        {
+          "path": "pack/core_restofworld/data/ttdb/props/ttdb_props.ttpf",
+          "size": 35286784
+        },
+        {
+          "path": "data/ttdb/graphics/ttdb_graphics.ttpf",
+          "size": 34411776
+        },
+        {
+          "path": "pack/core_restofworld/data/ttdb/peds/ttdb_peds.ttpf",
+          "size": 24529408
+        },
+        {
+          "path": "pack/core_restofworld/data/ttdb/textures_loose.ttpf",
+          "size": 21081856
+        },
+        {
+          "path": "pack/core_restofworld/data/ttdb/ui/ttdb_ui.ttpf",
+          "size": 4729600
+        },
+        {
+          "path": "pack/story000/data/ttdb/vfx/ttdb_vfx.ttpf",
+          "size": 3357184
+        },
+        {
+          "path": "pack/core_restofworld/data/ttdb/vfx/ttdb_vfx.ttpf",
+          "size": 3129600
+        },
+        {
+          "path": "xbs_splash.png",
+          "size": 2507194
+        },
+        {
+          "path": "pack/shared_minigame000/data/ttdb/terrain/ttdb_terrain_image_based.ttpf",
+          "size": 1427712
+        },
+        {
+          "path": "libHttpClient.GDK.dll",
+          "size": 975856
+        },
+        {
+          "path": "XboxBvhBuilder.dll",
+          "size": 884224
+        },
+        {
+          "path": "Catalog000.bin",
+          "size": 815104
+        },
+        {
+          "path": "amd_fidelityfx_upscaler_xbox.dll",
+          "size": 786432
+        },
+        {
+          "path": "msvcp140.dll",
+          "size": 565232
+        },
+        {
+          "path": "xbs_logo_480.png",
+          "size": 404663
+        },
+        {
+          "path": "vccorlib140.dll",
+          "size": 336888
+        },
+        {
+          "path": "concrt140.dll",
+          "size": 298992
+        },
+        {
+          "path": "Bink2Scarlett.dll",
+          "size": 255488
+        },
+        {
+          "path": "data/ttdb/ui/platform.ttpf",
+          "size": 222976
+        },
+        {
+          "path": "XCurl.dll",
+          "size": 199152
+        },
+        {
+          "path": "msvcp140_2.dll",
+          "size": 187888
+        },
+        {
+          "path": "vcruntime140.dll",
+          "size": 97776
+        },
+        {
+          "path": "vcomp140.dll",
+          "size": 72176
+        },
+        {
+          "path": "msvcp140_atomic_wait.dll",
+          "size": 57312
+        },
+        {
+          "path": "xbs_logo_150.png",
+          "size": 54536
+        },
+        {
+          "path": "pack/core_restofworld001/data/ttdb/ui/ttdb_ui.ttpf",
+          "size": 38656
+        },
+        {
+          "path": "vcruntime140_1.dll",
+          "size": 37848
+        },
+        {
+          "path": "xbs_logo_store.png",
+          "size": 29356
+        },
+        {
+          "path": "msvcp140_1.dll",
+          "size": 26104
+        },
+        {
+          "path": "msvcp140_codecvt_ids.dll",
+          "size": 22008
+        },
+        {
+          "path": "layout_3202719e-b4b4-421c-9f8f-70d1c4a7d60b_xs.xml",
+          "size": 13698
+        },
+        {
+          "path": "pack/core_licenses/core_licenses_data.rpf",
+          "size": 13536
+        },
+        {
+          "path": "amd_fidelityfx_loader_xbox.dll",
+          "size": 13312
+        },
+        {
+          "path": "microsoft_gameconfig.bin",
+          "size": 8192
+        },
+        {
+          "path": "xbs_logo_44.png",
+          "size": 7102
+        },
+        {
+          "path": "README.txt",
+          "size": 3807
+        },
+        {
+          "path": "appxmanifest.xml",
+          "size": 3394
+        },
+        {
+          "path": "MicrosoftGame.Config",
+          "size": 2542
+        },
+        {
+          "path": "bindings.ini",
+          "size": 1481
+        },
+        {
+          "path": "resources.pri",
+          "size": 1152
+        },
+        {
+          "path": "Update.alignmentchunk",
+          "size": 1
+        }
+      ]
+    }
+  ]
+}
