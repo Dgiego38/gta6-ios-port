@@ -1,7 +1,7 @@
 {
-  "version": 1,
-  "defaultPreset": "balanced",
-  "notes": "Presets lus par le launcher iOS (Réglages) et par tools/pack_game_data.py. Ajuster ensemble après chaque test sur iPhone.",
+  "version": 2,
+  "defaultPreset": "auto",
+  "notes": "Presets lus par le launcher iOS (Réglages) et par tools/pack_game_data.py. 'auto' choisit le preset dont le champ tier correspond à la puce détectée (DeviceCapabilities). proMotionFPS n'est utilisé que sur les iPhone 120 Hz quand la thermie est nominale.",
   "presets": [
     {
       "id": "ultra_low",
@@ -17,12 +17,15 @@
       "msaa": 0,
       "motionBlur": false,
       "reflections": "Désactivées",
-      "recommendedDevice": "iPhone 11 et antérieurs"
+      "recommendedDevice": "iPhone 8 / X / XS (A11–A12), mode dépannage",
+      "tier": 0,
+      "proMotionFPS": 30,
+      "memoryBudgetMB": 256
     },
     {
       "id": "low",
       "name": "Performance",
-      "summary": "Priorité à la fluidité : textures basses, ombres minimales, PNJ et trafic réduits de moitié.",
+      "summary": "Priorité à la fluidité : rendu à 65 %, sans MSAA, ombres minimales, PNJ et trafic réduits.",
       "resolutionScale": 0.65,
       "textureQuality": "Basse",
       "shadowQuality": "Basses",
@@ -33,12 +36,15 @@
       "msaa": 0,
       "motionBlur": false,
       "reflections": "Basses",
-      "recommendedDevice": "iPhone 12 / 13"
+      "recommendedDevice": "iPhone XR / 11 / SE (A12–A13)",
+      "tier": 0,
+      "proMotionFPS": 30,
+      "memoryBudgetMB": 384
     },
     {
       "id": "balanced",
       "name": "Équilibré",
-      "summary": "Bon compromis netteté / chaleur : textures moyennes, 900 m d'affichage, densité PNJ et trafic à 50 %.",
+      "summary": "Bon compromis netteté / chaleur : rendu à 75 %, 900 m d'affichage, PNJ et trafic à 50 %.",
       "resolutionScale": 0.75,
       "textureQuality": "Moyenne",
       "shadowQuality": "Moyennes",
@@ -49,12 +55,15 @@
       "msaa": 0,
       "motionBlur": false,
       "reflections": "Moyennes",
-      "recommendedDevice": "iPhone 14 / 15"
+      "recommendedDevice": "iPhone 12 / 13 / 14 (A14–A15)",
+      "tier": 1,
+      "proMotionFPS": 30,
+      "memoryBudgetMB": 512
     },
     {
       "id": "pro",
       "name": "Qualité",
-      "summary": "Textures hautes, ombres hautes, 1 300 m d'affichage, 60 FPS visés. À surveiller côté température.",
+      "summary": "Rendu à 90 %, MSAA 2×, 60 FPS (120 FPS ProMotion en thermie nominale sur écran 120 Hz), 1 300 m d'affichage.",
       "resolutionScale": 0.9,
       "textureQuality": "Haute",
       "shadowQuality": "Hautes",
@@ -65,12 +74,15 @@
       "msaa": 2,
       "motionBlur": false,
       "reflections": "Hautes",
-      "recommendedDevice": "iPhone 15 Pro / 16"
+      "recommendedDevice": "iPhone 13 Pro / 14 Pro / 15 (A15 Pro–A16)",
+      "tier": 2,
+      "proMotionFPS": 120,
+      "memoryBudgetMB": 1024
     },
     {
       "id": "max",
       "name": "Maximum",
-      "summary": "Résolution native, textures ultra, 1 800 m, PNJ/trafic à 85 %. Réservé aux puces les plus récentes et à une batterie branchée.",
+      "summary": "Rendu natif, MSAA 4×, 60 FPS (120 FPS ProMotion), 1 800 m, PNJ/trafic à 85 %. Batterie branchée conseillée.",
       "resolutionScale": 1.0,
       "textureQuality": "Ultra",
       "shadowQuality": "Ultra",
@@ -81,7 +93,10 @@
       "msaa": 4,
       "motionBlur": true,
       "reflections": "Hautes",
-      "recommendedDevice": "iPhone 17 / iPad M-series"
+      "recommendedDevice": "iPhone 15 Pro / 16 / 16 Pro (A17 Pro–A18)",
+      "tier": 3,
+      "proMotionFPS": 120,
+      "memoryBudgetMB": 1536
     }
   ]
 }

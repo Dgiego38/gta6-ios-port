@@ -17,7 +17,6 @@ final class AppModel: ObservableObject {
     let store = GameDataStore()
     let settings = SettingsStore()
     let input = GameInput()
-    let server = FileServer.shared
     let controllers: ControllerManager
 
     init() {
@@ -50,7 +49,6 @@ final class AppModel: ObservableObject {
     }
 
     func quitToLauncher() {
-        server.stop()
         input.clearAll()
         route = .launcher
         store.refresh()

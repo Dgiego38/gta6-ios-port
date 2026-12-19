@@ -3,6 +3,8 @@ import Metal
 import MetalKit
 import simd
 import QuartzCore
+import Combine
+import UIKit
 
 /// Sommet du pipeline Metal (doit correspondre à `SceneVertex` dans Shaders.metal).
 struct SceneVertex {
@@ -15,6 +17,21 @@ struct RenderStats: Equatable {
     var triangles: Int = 0
     var vertices: Int = 0
     var drawCalls: Int = 0
+    var targetFPS: Int = 60
+    var resolutionScale: Double = 1
+    var sampleCount: Int = 1
+    var thermal: String = "Nominal"
+    var memoryRelief: Bool = false
+}
+
+/// Réglage effectif du rendu, calculé à partir du preset, de la puce et de la
+/// thermie de l'iPhone (itération 2 : réglage Metal adapté au matériel).
+struct RenderTuning: Equatable {
+    var targetFPS: Int
+    var resolutionScale: Double
+    var sampleCount: Int
+    var thermal: ThermalLevel
+    var memoryRelief: Bool
 }
 
 /// Rendu « bootstrap » : une scène 3D de ville au crépuscule (skyline néon,
@@ -31,6 +48,9 @@ final class SceneRenderer: NSObject, MTKViewDelegate {
     private let input: GameInput
     private let settings: SettingsStore
     private var pipeline: MTLRenderPipelineState?
+    private weak var mtkView: MTKView?
+    private var cancellables = Set<AnyCancellable>()
+    private var memoryRelief = false
 
     /// Callback (throttlé) pour le HUD.
     var onStats: ((RenderStats) -> Void)?
@@ -111,18 +131,113 @@ final class SceneRenderer: NSObject, MTKViewDelegate {
         self.settings = settings
         super.init()
         generateWorld()
+        observeEnvironment()
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    private func observeEnvironment() {
+        // Changement de preset (auto ou manuel) → on réaccorde le rendu.
+        settings.$selectedPresetID
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.refreshTuning() }
+            .store(in: &cancellables)
+
+        let nc = NotificationCenter.default
+        nc.addObserver(self, selector: #selector(environmentDidChange),
+                       name: ProcessInfo.thermalStateDidChangeNotification, object: nil)
+        nc.addObserver(self, selector: #selector(environmentDidChange),
+                       name: Notification.Name.NSProcessInfoPowerStateDidChange, object: nil)
+        nc.addObserver(self, selector: #selector(memoryWarning),
+                       name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+    }
+
+    @objc private func environmentDidChange() {
+        DispatchQueue.main.async { [weak self] in self?.refreshTuning() }
+    }
+
+    @objc private func memoryWarning() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.memoryRelief = true
+            self.refreshTuning()
+        }
+    }
+
+    // MARK: Réglage matériel (puce + thermie + preset)
+
+    /// Calcule la cadence, l'échelle de résolution et le MSAA effectifs.
+    func currentTuning() -> RenderTuning {
+        let preset = settings.preset
+        let chip = DeviceCapabilities.shared.chip
+        let thermal = DeviceCapabilities.shared.thermal
+        let lowPower = DeviceCapabilities.shared.lowPowerMode
+
+        var fps = preset.targetFPS > 0 ? preset.targetFPS : 60
+        if chip.maxRefreshRate >= 120, let pm = preset.proMotionFPS, pm > fps,
+           thermal == .nominal, !lowPower {
+            fps = pm
+        }
+        if lowPower { fps = min(fps, 30) }
+        fps = min(fps, thermal.fpsCap)
+
+        var scale = preset.resolutionScale * thermal.resolutionFactor
+        if memoryRelief { scale *= 0.75; fps = min(fps, 30) }
+        scale = min(max(scale, 0.25), 1.0)
+
+        var samples = preset.msaa >= 4 ? 4 : (preset.msaa >= 2 ? 2 : 1)
+        if memoryRelief || thermal.severity >= 2 { samples = 1 }
+        while samples > 1 && !device.supportsTextureSampleCount(samples) {
+            samples /= 2
+        }
+        return RenderTuning(targetFPS: max(1, fps),
+                            resolutionScale: scale,
+                            sampleCount: samples,
+                            thermal: thermal,
+                            memoryRelief: memoryRelief)
+    }
+
+    func refreshTuning() {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { [weak self] in self?.refreshTuning() }
+            return
+        }
+        guard let view = mtkView else { return }
+        applyTuning(to: view)
+    }
+
+    /// Applique le réglage effectif à la vue Metal (cadence, résolution, MSAA).
+    func applyTuning(to view: MTKView) {
+        let tuning = currentTuning()
+        if view.preferredFramesPerSecond != tuning.targetFPS {
+            view.preferredFramesPerSecond = tuning.targetFPS
+        }
+        if let tuned = view as? TunedMTKView,
+           abs(tuned.resolutionScale - CGFloat(tuning.resolutionScale)) > 0.001 {
+            tuned.resolutionScale = CGFloat(tuning.resolutionScale)
+        }
+        if view.sampleCount != tuning.sampleCount {
+            view.sampleCount = tuning.sampleCount
+            makePipeline(for: view)
+        }
+        lastStats.targetFPS = tuning.targetFPS
+        lastStats.resolutionScale = tuning.resolutionScale
+        lastStats.sampleCount = tuning.sampleCount
+        lastStats.thermal = tuning.thermal.rawValue
+        lastStats.memoryRelief = tuning.memoryRelief
     }
 
     func configure(_ view: MTKView) {
+        mtkView = view
         view.device = device
         view.colorPixelFormat = .bgra8Unorm
         view.framebufferOnly = true
-        view.preferredFramesPerSecond = settings.preset.targetFPS > 0
-            ? settings.preset.targetFPS : 60
         view.isPaused = false
         view.enableSetNeedsDisplay = false
         view.clearColor = MTLClearColor(red: 0.04, green: 0.04, blue: 0.09, alpha: 1)
-        makePipeline(for: view)
+        applyTuning(to: view)
     }
 
     private func makePipeline(for view: MTKView) {
@@ -135,6 +250,7 @@ final class SceneRenderer: NSObject, MTKViewDelegate {
         descriptor.vertexFunction = vertexFn
         descriptor.fragmentFunction = fragmentFn
         descriptor.colorAttachments[0].pixelFormat = view.colorPixelFormat
+        descriptor.rasterSampleCount = max(1, view.sampleCount)
 
         let attachment = descriptor.colorAttachments[0]!
         attachment.isBlendingEnabled = true

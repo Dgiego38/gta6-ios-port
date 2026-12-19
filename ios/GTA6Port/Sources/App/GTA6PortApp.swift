@@ -1,7 +1,9 @@
 import SwiftUI
+import UIKit
 
 @main
 struct GTA6PortApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var app = AppModel()
 
     var body: some Scene {
@@ -12,10 +14,10 @@ struct GTA6PortApp: App {
                 .environmentObject(app.settings)
                 .environmentObject(app.input)
                 .environmentObject(app.controllers)
-                .environmentObject(app.server)
                 .preferredColorScheme(.dark)
                 .onAppear {
                     app.bootstrap()
+                    LandscapeEnforcer.apply()
                 }
         }
     }
@@ -40,5 +42,8 @@ struct RootView: View {
         }
         .animation(.easeInOut(duration: 0.22), value: app.route)
         .statusBarHidden(true)
+        .onAppear {
+            LandscapeEnforcer.requestLandscape()
+        }
     }
 }

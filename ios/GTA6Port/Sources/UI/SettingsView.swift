@@ -1,189 +1,411 @@
 import SwiftUI
 
+/// Réglages pleine page en paysage, inspirés du panneau « gear » du portage
+/// GTA V iOS : barre latérale de catégories + panneau détaillé, sans défilement.
 struct SettingsView: View {
     @EnvironmentObject private var store: GameDataStore
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var controllers: ControllerManager
     @Environment(\.dismiss) private var dismiss
 
+    enum Category: String, CaseIterable, Identifiable {
+        case graphics, touch, controller, feedback
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .graphics:   return "Graphismes"
+            case .touch:      return "Tactile"
+            case .controller: return "Manette"
+            case .feedback:   return "HUD & retours"
+            }
+        }
+
+        var subtitle: String {
+            switch self {
+            case .graphics:   return "Presets par puce, thermie"
+            case .touch:      return "Sticks, opacité, sensibilité"
+            case .controller: return "Glyphes, batterie, recherche"
+            case .feedback:   return "HUD, haptique, données"
+            }
+        }
+
+        var icon: String {
+            switch self {
+            case .graphics:   return "slider.horizontal.3"
+            case .touch:      return "hand.tap.fill"
+            case .controller: return "gamecontroller.fill"
+            case .feedback:   return "gauge.with.dots.needle.67percent"
+            }
+        }
+
+        var accent: Color {
+            switch self {
+            case .graphics:   return Palette.gold
+            case .touch:      return Palette.cyan
+            case .controller: return Palette.ok
+            case .feedback:   return Palette.neon
+            }
+        }
+    }
+
+    @State private var category: Category = .graphics
+
+    private var chip: ChipInfo { DeviceCapabilities.shared.chip }
+
     var body: some View {
-        NavigationStack {
-            ZStack {
-                AppBackground()
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 16) {
-                        presetsSection
-                        controlsSection
-                        feedbackSection
+        MenuScaffold(title: "Réglages",
+                     subtitle: "Presets par puce • tactile • manette • HUD — \(chip.chipLabel)",
+                     accent: Palette.gold,
+                     onClose: { dismiss() }) {
+            HStack(alignment: .top, spacing: 12) {
+                sidebar
+                Group {
+                    switch category {
+                    case .graphics:   graphicsPane
+                    case .touch:      touchPane
+                    case .controller: controllerPane
+                    case .feedback:   feedbackPane
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 8)
-                    .padding(.bottom, 30)
-                    .frame(maxWidth: 620)
-                    .frame(maxWidth: .infinity)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .navigationTitle("Réglages")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("OK") { dismiss() }
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(Palette.neon)
-                }
-            }
-        }
-        .preferredColorScheme(.dark)
-    }
-
-    // MARK: Presets graphiques
-
-    private var presetsSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(text: "Presets graphiques iPhone")
-            ForEach(settings.catalog.presets) { preset in
-                presetRow(preset)
-            }
-            Text("Ces presets sont lus depuis iphone_graphics.json (généré avec le paquet de données). "
-                 + "Ils pilotent résolution, textures, ombres, distance d'affichage et densité PNJ/trafic. "
-                 + "Ajustables ensemble après chaque test sur ton iPhone.")
-                .font(.system(size: 11))
-                .foregroundStyle(Palette.textDim)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func presetRow(_ preset: GraphicsPreset) -> some View {
-        let selected = settings.selectedPresetID == preset.id
-        return Button {
-            settings.selectedPresetID = preset.id
-            Haptics.select()
-        } label: {
+    // MARK: - Barre latérale
+
+    private var sidebar: some View {
+        VStack(spacing: 6) {
+            ForEach(Category.allCases) { item in
+                SidebarRow(title: item.title,
+                           subtitle: item.subtitle,
+                           systemImage: item.icon,
+                           accent: item.accent,
+                           selected: category == item) {
+                    category = item
+                    Haptics.select()
+                }
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 5) {
+                Image(systemName: "cpu")
+                    .font(.system(size: 9, weight: .bold))
+                Text("\(chip.chipName) • \(chip.gpuFamily) • \(String(format: "%.0f", chip.ramGB)) Go")
+                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(Palette.textFaint)
+        }
+        .frame(width: 196)
+    }
+
+    // MARK: - Graphismes
+
+    private var graphicsPane: some View {
+        HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text(preset.name)
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundStyle(Palette.text)
-                    Spacer()
-                    if selected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(Palette.neon)
-                    } else {
-                        Image(systemName: "circle")
-                            .foregroundStyle(Palette.textFaint)
-                    }
-                }
-                Text(preset.summary)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Palette.textDim)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.leading)
+                presetSelector
+                presetDetail(settings.preset)
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
 
-                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading),
-                                    GridItem(.flexible(), alignment: .leading)],
-                          alignment: .leading, spacing: 5) {
-                    spec("Résolution", "\(Int(preset.resolutionScale * 100)) %")
-                    spec("Cible", "\(preset.targetFPS) FPS")
-                    spec("Textures", preset.textureQuality)
-                    spec("Ombres", preset.shadowQuality)
-                    spec("Affichage", "\(preset.drawDistanceMeters) m")
-                    spec("MSAA", preset.msaa == 0 ? "off" : "\(preset.msaa)×")
-                    spec("PNJ", "\(Int(preset.pedDensity * 100)) %")
-                    spec("Trafic", "\(Int(preset.trafficDensity * 100)) %")
-                }
-                if !preset.recommendedDevice.isEmpty {
-                    Text("Conseillé : \(preset.recommendedDevice)")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(Palette.gold.opacity(0.9))
+            deviceSummary
+                .frame(width: 198)
+        }
+    }
+
+    private var presetSelector: some View {
+        let columns = [GridItem(.flexible(), spacing: 6),
+                       GridItem(.flexible(), spacing: 6),
+                       GridItem(.flexible(), spacing: 6)]
+        return LazyVGrid(columns: columns, spacing: 6) {
+            presetChip(id: SettingsStore.autoID,
+                       title: "Auto (puce)",
+                       badge: "→ \(settings.automaticPreset.name) sur \(chip.chipName)",
+                       accent: Palette.neon,
+                       selected: settings.isAutomaticPreset) {
+                settings.selectedPresetID = SettingsStore.autoID
+                Haptics.select()
+            }
+            ForEach(settings.catalog.presets) { preset in
+                presetChip(id: preset.id,
+                           title: preset.name,
+                           badge: badge(for: preset),
+                           accent: Palette.gold,
+                           selected: !settings.isAutomaticPreset && settings.selectedPresetID == preset.id) {
+                    settings.selectedPresetID = preset.id
+                    Haptics.select()
                 }
             }
-            .padding(14)
+        }
+    }
+
+    private func badge(for preset: GraphicsPreset) -> String {
+        let fps = preset.proMotionFPS ?? preset.targetFPS
+        let screen = DeviceCapabilities.shared.chip.maxRefreshRate >= 120 && fps > preset.targetFPS
+            ? "30/\(preset.targetFPS)/\(fps) FPS"
+            : "\(preset.targetFPS) FPS"
+        return "\(Int(preset.resolutionScale * 100)) % • \(screen)"
+    }
+
+    private func presetChip(id: String, title: String, badge: String, accent: Color,
+                            selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 10, weight: .bold))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title)
+                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(badge)
+                        .font(.system(size: 8.5, weight: .semibold, design: .rounded))
+                        .opacity(0.72)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(selected ? Color.black.opacity(0.92) : Palette.text)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(selected ? Palette.surfaceHi : Palette.surface.opacity(0.85))
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(selected ? accent : Palette.surface.opacity(0.85))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(selected ? Palette.neon.opacity(0.7) : Palette.stroke,
-                            lineWidth: selected ? 1.6 : 1)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(selected ? Color.white.opacity(0.55) : Palette.stroke, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
+        .id(id)
     }
 
-    private func spec(_ key: String, _ value: String) -> some View {
-        HStack(spacing: 5) {
-            Text(key)
-                .font(.system(size: 10.5))
-                .foregroundStyle(Palette.textFaint)
-            Text(value)
-                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                .foregroundStyle(Palette.text.opacity(0.9))
-        }
-    }
-
-    // MARK: Contrôles
-
-    private var controlsSection: some View {
-        Card(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionTitle(text: "Contrôles")
-                ToggleRow(title: "Boutons tactiles à l'écran",
-                          subtitle: "Sticks virtuels + boutons d'action (masquables)",
-                          isOn: $settings.touchControlsVisible)
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("Opacité des contrôles tactiles")
-                            .font(.system(size: 13, weight: .semibold))
-                        Spacer()
-                        Text("\(Int(settings.touchOpacity * 100)) %")
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
-                            .foregroundStyle(Palette.cyan)
+    private func presetDetail(_ preset: GraphicsPreset) -> some View {
+        let recommended = settings.automaticPreset
+        let recommendedForChip = settings.recommendedPresetID(forTier: chip.tier)
+        return Card(padding: 10) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text(preset.name)
+                        .font(.system(size: 15, weight: .black, design: .rounded))
+                        .foregroundStyle(Palette.text)
+                    StatusPill(text: settings.isAutomaticPreset ? "AUTO" : "MANUEL",
+                               color: settings.isAutomaticPreset ? Palette.neon : Palette.textDim)
+                    if preset.id == recommendedForChip {
+                        StatusPill(text: "CONSEILLÉ POUR \(chip.chipName.uppercased())",
+                                   color: Palette.ok, icon: "checkmark.seal.fill")
                     }
-                    Slider(value: $settings.touchOpacity, in: 0.25...1.0)
-                        .tint(Palette.cyan)
+                    Spacer(minLength: 0)
+                    Text(preset.recommendedDevice)
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(Palette.textFaint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("Sensibilité des sticks")
-                            .font(.system(size: 13, weight: .semibold))
-                        Spacer()
-                        Text(String(format: "%.2f×", settings.stickSensitivity))
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
-                            .foregroundStyle(Palette.cyan)
-                    }
-                    Slider(value: $settings.stickSensitivity, in: 0.4...1.8)
-                        .tint(Palette.cyan)
+
+                Text(preset.summary)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Palette.textDim)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                let cols = [GridItem(.flexible(), spacing: 5), GridItem(.flexible(), spacing: 5),
+                            GridItem(.flexible(), spacing: 5), GridItem(.flexible(), spacing: 5)]
+                LazyVGrid(columns: cols, spacing: 5) {
+                    InfoTile(title: "Résolution", value: "\(Int(preset.resolutionScale * 100)) %")
+                    InfoTile(title: "Cible", value: "\(preset.targetFPS) FPS", tint: Palette.cyan)
+                    InfoTile(title: "Textures", value: preset.textureQuality)
+                    InfoTile(title: "Ombres", value: preset.shadowQuality)
+                    InfoTile(title: "Affichage", value: "\(preset.drawDistanceMeters) m")
+                    InfoTile(title: "MSAA", value: preset.msaa == 0 ? "off" : "\(preset.msaa)×")
+                    InfoTile(title: "PNJ", value: "\(Int(preset.pedDensity * 100)) %")
+                    InfoTile(title: "Trafic", value: "\(Int(preset.trafficDensity * 100)) %")
                 }
-                ToggleRow(title: "Inverser l'axe Y caméra",
-                          subtitle: "Haut = regarder vers le bas",
-                          isOn: $settings.invertCameraY)
-                ToggleRow(title: "HUD de diagnostic",
-                          subtitle: "FPS, triangles, preset, manette",
-                          isOn: $settings.showHUD)
-                if let pad = controllers.primaryPad {
-                    Text("Manette active : \(pad.name) — glyphes \(pad.family.title)")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Palette.ok)
+                if preset.id != recommended.id {
+                    Text("Auto utiliserait « \(recommended.name) » pour \(chip.chipName).")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(Palette.gold.opacity(0.9))
+                        .lineLimit(1)
                 }
             }
         }
     }
 
-    private var feedbackSection: some View {
-        Card(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionTitle(text: "Retour")
-                ToggleRow(title: "Haptique",
-                          subtitle: "Vibrations sur les boutons et la manette",
-                          isOn: $settings.hapticsEnabled)
-                if let manifest = store.manifest {
-                    Text("Données : preset \(manifest.preset ?? "—") • \(manifest.files.count) archives • "
-                         + GameDataStore.formattedBytes(manifest.extractedBytes ?? 0))
-                        .font(.system(size: 11))
+    private var deviceSummary: some View {
+        let thermal = DeviceCapabilities.shared.thermal
+        let thermalColor: Color
+        switch thermal {
+        case .nominal: thermalColor = Palette.ok
+        case .fair: thermalColor = Palette.cyan
+        case .serious: thermalColor = Palette.warn
+        case .critical: thermalColor = Palette.bad
+        }
+        return Card(padding: 10) {
+            VStack(alignment: .leading, spacing: 5) {
+                SectionTitle(text: "Puce & mémoire")
+                InfoTile(title: "Modèle", value: chip.modelName)
+                HStack(spacing: 5) {
+                    InfoTile(title: "Puce", value: chip.chipName, tint: Palette.gold)
+                    InfoTile(title: "GPU Metal", value: chip.gpuFamily)
+                }
+                HStack(spacing: 5) {
+                    InfoTile(title: "RAM", value: String(format: "%.0f Go", chip.ramGB))
+                    InfoTile(title: "Écran", value: chip.proMotion ? "120 Hz" : "60 Hz", tint: Palette.cyan)
+                }
+                HStack(spacing: 5) {
+                    InfoTile(title: "Thermie", value: thermal.rawValue, tint: thermalColor)
+                    InfoTile(title: "Mémoire libre", value: Format.memoryMB(DeviceCapabilities.shared.availableMemoryMB))
+                }
+                HStack(spacing: 5) {
+                    InfoTile(title: "Metal 3", value: chip.supportsMetal3 ? "oui" : "non")
+                    InfoTile(title: "Budget", value: Format.memoryMB(chip.recommendedWorkingSetMB))
+                }
+                Text("Baisse auto : thermie sérieuse → 30 FPS, MSAA off, rendu ×0,8.")
+                    .font(.system(size: 9))
+                    .foregroundStyle(Palette.textFaint)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    // MARK: - Tactile
+
+    private var touchPane: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Card(padding: 12) {
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionTitle(text: "Boutons tactiles")
+                    ToggleRow(title: "Boutons tactiles à l'écran",
+                              subtitle: "Sticks virtuels + boutons d'action (masquables en jeu)",
+                              isOn: $settings.touchControlsVisible,
+                              tint: Palette.cyan)
+                    sliderRow("Opacité des contrôles tactiles",
+                              value: $settings.touchOpacity, range: 0.25...1.0,
+                              format: "%.0f %%", scale: 100, tint: Palette.cyan)
+                    Text("Si vous masquez les contrôles, un bouton « Afficher les boutons tactiles » reste accessible en bas de l'écran de jeu.")
+                        .font(.system(size: 10))
                         .foregroundStyle(Palette.textDim)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .frame(maxWidth: .infinity)
+
+            Card(padding: 12) {
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionTitle(text: "Sticks & caméra")
+                    sliderRow("Sensibilité des sticks",
+                              value: $settings.stickSensitivity, range: 0.4...1.8,
+                              format: "%.2f×", scale: 1, tint: Palette.gold)
+                    ToggleRow(title: "Inverser l'axe Y caméra",
+                              subtitle: "Haut = regarder vers le bas",
+                              isOn: $settings.invertCameraY,
+                              tint: Palette.neon)
+                    ToggleRow(title: "HUD de diagnostic",
+                              subtitle: "FPS, cible, thermie, preset, mémoire",
+                              isOn: $settings.showHUD,
+                              tint: Palette.cyan)
+                    Text("Les deux sticks tactiles se pilotent au pouce ; sur manette, stick gauche = déplacement, stick droit = caméra.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Palette.textDim)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func sliderRow(_ title: String, value: Binding<Double>,
+                           range: ClosedRange<Double>, format: String,
+                           scale: Double, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text(title)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(Palette.text)
+                Spacer(minLength: 4)
+                Text(String(format: format, value.wrappedValue * scale))
+                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(tint)
+            }
+            Slider(value: value, in: range)
+                .tint(tint)
+        }
+    }
+
+    // MARK: - Manette
+
+    private var controllerPane: some View {
+        HStack(alignment: .top, spacing: 10) {
+            ControllerSummaryCard()
+                .frame(maxWidth: .infinity)
+            Card(padding: 12) {
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionTitle(text: "Glyphes par constructeur")
+                    Text("Les boutons à l'écran et les hints du HUD reprennent les glyphes de la manette détectée.")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Palette.textDim)
+                        .fixedSize(horizontal: false, vertical: true)
+                    GlyphLegend(family: controllers.primaryPad?.family ?? .playStation, compact: true)
+                    Text("Sans manette : glyphes PlayStation par défaut. Bluetooth ou USB-C : DualSense, DualShock, Xbox, Switch Pro, MFi.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Palette.textDim)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    // MARK: - HUD & retours
+
+    private var feedbackPane: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Card(padding: 12) {
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionTitle(text: "Retours")
+                    ToggleRow(title: "HUD de diagnostic en jeu",
+                              subtitle: "FPS, cible, triangles, thermie, mémoire libre",
+                              isOn: $settings.showHUD,
+                              tint: Palette.cyan)
+                    ToggleRow(title: "Haptique",
+                              subtitle: "Vibrations sur les boutons et la manette",
+                              isOn: $settings.hapticsEnabled,
+                              tint: Palette.neon)
+                    Text("Le HUD affiche aussi la cadence effective (cap 30 FPS et rendu réduit automatiquement si l'iPhone chauffe).")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Palette.textDim)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity)
+
+            Card(padding: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionTitle(text: "Données & version")
+                    InfoTile(title: "Version", value: "V\(Bundle.main.appVersion)")
+                    HStack(spacing: 5) {
+                        InfoTile(title: "Preset paquet", value: store.manifest?.preset ?? "—")
+                        InfoTile(title: "Archives", value: "\(store.files.count)")
+                    }
+                    HStack(spacing: 5) {
+                        InfoTile(title: "Taille extraite",
+                                 value: (store.manifest?.extractedBytes).map { Format.bytes($0) } ?? "—")
+                        InfoTile(title: "État", value: store.status.label, tint: Palette.cyan)
+                    }
+                    Text("Les réglages sont enregistrés sur l'iPhone et relus au prochain lancement.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Palette.textDim)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity)
         }
     }
 }

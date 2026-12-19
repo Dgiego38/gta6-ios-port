@@ -1,6 +1,34 @@
 import SwiftUI
 import MetalKit
 
+/// MTKView dont la taille du drawable est mise à l'échelle du preset
+/// (`resolutionScale`) indépendamment de la résolution native de l'écran.
+final class TunedMTKView: MTKView {
+    var resolutionScale: CGFloat = 1.0 {
+        didSet {
+            if abs(oldValue - resolutionScale) > 0.001 {
+                applyResolutionScale()
+            }
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        applyResolutionScale()
+    }
+
+    private func applyResolutionScale() {
+        guard bounds.width > 1, bounds.height > 1 else { return }
+        autoResizeDrawable = false
+        let scale = max(0.25, contentScaleFactor * resolutionScale)
+        let size = CGSize(width: max(1, (bounds.width * scale).rounded()),
+                          height: max(1, (bounds.height * scale).rounded()))
+        if drawableSize != size {
+            drawableSize = size
+        }
+    }
+}
+
 /// Enveloppe SwiftUI du `MTKView` piloté par `SceneRenderer`.
 struct MetalSceneView: UIViewRepresentable {
     @EnvironmentObject private var input: GameInput
@@ -14,10 +42,11 @@ struct MetalSceneView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> MTKView {
-        let view = MTKView()
+        let view = TunedMTKView()
         view.translatesAutoresizingMaskIntoConstraints = false
         view.isMultipleTouchEnabled = true
         view.isUserInteractionEnabled = true
+        view.autoResizeDrawable = false
 
         guard let device = MTLCreateSystemDefaultDevice() else {
             view.clearColor = MTLClearColor(red: 0.15, green: 0.02, blue: 0.03, alpha: 1)
@@ -45,8 +74,8 @@ struct MetalSceneView: UIViewRepresentable {
     func updateUIView(_ uiView: MTKView, context: Context) {
         context.coordinator.onStats = onStats
         context.coordinator.onPaletteChange = onPaletteChange
-        // Applique un éventuel changement de preset (cible FPS) à chaud.
-        context.coordinator.renderer?.applyFrameRate(settings.preset.targetFPS, to: uiView)
+        // Réaccorde cadence, résolution et MSAA (changement de preset, thermie…).
+        context.coordinator.renderer?.applyTuning(to: uiView)
     }
 
     static func dismantleUIView(_ uiView: MTKView, coordinator: Coordinator) {
@@ -62,15 +91,5 @@ struct MetalSceneView: UIViewRepresentable {
         var device: MTLDevice?
         var onStats: ((RenderStats) -> Void)?
         var onPaletteChange: (() -> Void)?
-    }
-}
-
-extension SceneRenderer {
-    /// Ajuste la cadence cible sans recréer la vue Metal.
-    func applyFrameRate(_ fps: Int, to view: MTKView) {
-        let target = fps > 0 ? fps : 60
-        if view.preferredFramesPerSecond != target {
-            view.preferredFramesPerSecond = target
-        }
     }
 }

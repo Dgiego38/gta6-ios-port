@@ -66,18 +66,18 @@ struct AppBackground: View {
 // MARK: - Composants
 
 struct Card<Content: View>: View {
-    var padding: CGFloat = 18
+    var padding: CGFloat = 12
     @ViewBuilder var content: Content
 
     var body: some View {
         content
             .padding(padding)
             .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(Palette.surface.opacity(0.92))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .stroke(Palette.stroke, lineWidth: 1)
             )
     }
@@ -89,17 +89,18 @@ struct StatusPill: View {
     var icon: String? = nil
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             if let icon {
-                Image(systemName: icon).font(.system(size: 10, weight: .bold))
+                Image(systemName: icon).font(.system(size: 9.5, weight: .bold))
             }
             Text(text)
-                .font(.system(size: 11, weight: .heavy, design: .rounded))
-                .tracking(0.6)
+                .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                .tracking(0.5)
+                .lineLimit(1)
         }
         .foregroundStyle(color)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
         .background(
             Capsule().fill(color.opacity(0.14))
                 .overlay(Capsule().stroke(color.opacity(0.35), lineWidth: 1))
@@ -107,6 +108,8 @@ struct StatusPill: View {
     }
 }
 
+/// Bouton de menu compact (icône + titre + sous-titre), pensé pour tenir en
+/// paysage sans défilement.
 struct MenuButton: View {
     let title: String
     let subtitle: String
@@ -118,48 +121,133 @@ struct MenuButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 14) {
+            HStack(spacing: 11) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .fill(accent.opacity(highlighted ? 0.28 : 0.14))
-                        .frame(width: 44, height: 44)
+                        .frame(width: 38, height: 38)
                     Image(systemName: systemImage)
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(accent)
                 }
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
                         .foregroundStyle(Palette.text)
+                        .lineLimit(1)
                     Text(subtitle)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(Palette.textDim)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
 
-                Spacer(minLength: 6)
+                Spacer(minLength: 4)
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Palette.textFaint)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 8)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
                     .fill(highlighted ? Palette.surfaceHi : Palette.surface.opacity(0.85))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
                     .stroke(highlighted ? accent.opacity(0.65) : Palette.stroke,
                             lineWidth: highlighted ? 1.6 : 1)
             )
-            .shadow(color: highlighted ? accent.opacity(0.25) : .clear, radius: 14)
+            .shadow(color: highlighted ? accent.opacity(0.25) : .clear, radius: 12)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.45)
+    }
+}
+
+/// Bouton engrenage (réglages), façon « gear icon » du portage GTA V iOS.
+struct GearButton: View {
+    var accent: Color = Palette.neon
+    var size: CGFloat = 38
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "gearshape.fill")
+                .font(.system(size: size * 0.42, weight: .bold))
+                .foregroundStyle(accent)
+                .frame(width: size, height: size)
+                .background(Circle().fill(Palette.surfaceHi))
+                .overlay(Circle().stroke(accent.opacity(0.45), lineWidth: 1.2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Réglages")
+    }
+}
+
+/// En-tête commun des écrans pleine page : titre + sous-titre + bouton Fermer.
+struct MenuScaffold<Content: View>: View {
+    let title: String
+    var subtitle: String = ""
+    var accent: Color = Palette.neon
+    let onClose: () -> Void
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ZStack {
+            AppBackground()
+            VStack(spacing: 8) {
+                HStack(spacing: 10) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(accent.opacity(0.16))
+                            .frame(width: 34, height: 34)
+                        Image(systemName: "gearshape.fill")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(accent)
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(title.uppercased())
+                            .font(.system(size: 15, weight: .black, design: .rounded))
+                            .tracking(1.2)
+                            .foregroundStyle(Palette.text)
+                            .lineLimit(1)
+                        if !subtitle.isEmpty {
+                            Text(subtitle)
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(Palette.textDim)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    Button(action: onClose) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 11, weight: .black))
+                            Text("FERMER")
+                                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                                .tracking(0.6)
+                        }
+                        .foregroundStyle(Palette.neon)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(Palette.neon.opacity(0.12)))
+                        .overlay(Capsule().stroke(Palette.neon.opacity(0.38), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
+        }
+        .preferredColorScheme(.dark)
     }
 }
 
@@ -199,26 +287,30 @@ struct SecondaryButton: View {
     let title: String
     var systemImage: String? = nil
     var tint: Color = Palette.cyan
+    var compact: Bool = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 if let systemImage {
                     Image(systemName: systemImage)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: compact ? 12 : 14, weight: .semibold))
                 }
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .font(.system(size: compact ? 12 : 14, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
             .foregroundStyle(tint)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
+            .padding(.vertical, compact ? 8 : 11)
+            .padding(.horizontal, 6)
             .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: compact ? 11 : 14, style: .continuous)
                     .fill(tint.opacity(0.10))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        RoundedRectangle(cornerRadius: compact ? 11 : 14, style: .continuous)
                             .stroke(tint.opacity(0.35), lineWidth: 1)
                     )
             )
@@ -231,8 +323,8 @@ struct SectionTitle: View {
     let text: String
     var body: some View {
         Text(text.uppercased())
-            .font(.system(size: 11, weight: .heavy, design: .rounded))
-            .tracking(1.6)
+            .font(.system(size: 10, weight: .heavy, design: .rounded))
+            .tracking(1.4)
             .foregroundStyle(Palette.textFaint)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -242,21 +334,108 @@ struct ToggleRow: View {
     let title: String
     var subtitle: String? = nil
     @Binding var isOn: Bool
+    var tint: Color = Palette.neon
 
     var body: some View {
         Toggle(isOn: $isOn) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Palette.text)
+                    .lineLimit(1)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: 11))
+                        .font(.system(size: 10))
                         .foregroundStyle(Palette.textDim)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
             }
         }
-        .tint(Palette.neon)
+        .tint(tint)
+    }
+}
+
+/// Petite tuile clé/valeur (HUD, états, caractéristiques d'un preset).
+struct InfoTile: View {
+    let title: String
+    let value: String
+    var tint: Color = Palette.text
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title.uppercased())
+                .font(.system(size: 8, weight: .heavy, design: .rounded))
+                .tracking(0.7)
+                .foregroundStyle(Palette.textFaint)
+                .lineLimit(1)
+            Text(value)
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Palette.surfaceHi)
+        )
+    }
+}
+
+/// Ligne de barre latérale (catégories des réglages).
+struct SidebarRow: View {
+    let title: String
+    let subtitle: String
+    let systemImage: String
+    let accent: Color
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(accent.opacity(selected ? 0.26 : 0.12))
+                        .frame(width: 30, height: 30)
+                    Image(systemName: systemImage)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(accent)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(Palette.text)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundStyle(Palette.textDim)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 0)
+                if selected {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .black))
+                        .foregroundStyle(accent)
+                }
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(selected ? Palette.surfaceHi : Palette.surface.opacity(0.72))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .stroke(selected ? accent.opacity(0.6) : Palette.stroke,
+                            lineWidth: selected ? 1.4 : 1)
+            )
+        }
+        .buttonStyle(.plain)
     }
 }
 

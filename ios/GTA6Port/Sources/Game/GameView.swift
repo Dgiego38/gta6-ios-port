@@ -1,9 +1,9 @@
 import SwiftUI
 import Combine
 
-/// Écran de jeu. V1 : session « bootstrap Metal » — la scène est rendue par
-/// `SceneRenderer` (Metal) et pilotée par les sticks/boutons tactiles et la
-/// manette. Le monde GTA VI lui-même arrive par itérations (docs/ROADMAP.md).
+/// Écran de jeu (paysage). Session « bootstrap Metal » : la scène est rendue
+/// par `SceneRenderer` (Metal) avec un réglage adapté à la puce, à la thermie
+/// et au preset ; pilotée par les sticks/boutons tactiles et la manette.
 struct GameView: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var store: GameDataStore
@@ -19,9 +19,7 @@ struct GameView: View {
 
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    private var glyphs: PadGlyphs {
-        (controllers.primaryPad?.family ?? .xbox).glyphs
-    }
+    private var chip: ChipInfo { DeviceCapabilities.shared.chip }
 
     var body: some View {
         ZStack {
@@ -36,11 +34,11 @@ struct GameView: View {
             VStack(spacing: 0) {
                 LinearGradient(colors: [Color.black.opacity(0.72), .clear],
                                startPoint: .top, endPoint: .bottom)
-                    .frame(height: 150)
+                    .frame(height: 130)
                 Spacer()
                 LinearGradient(colors: [.clear, Color.black.opacity(0.55)],
                                startPoint: .top, endPoint: .bottom)
-                    .frame(height: 190)
+                    .frame(height: 150)
             }
             .ignoresSafeArea()
             .allowsHitTesting(false)
@@ -79,7 +77,7 @@ struct GameView: View {
         .onReceive(timer) { _ in
             if !paused { elapsed += 1 }
         }
-        .sheet(isPresented: $showSettings) {
+        .fullScreenCover(isPresented: $showSettings) {
             SettingsView()
                 .environmentObject(store)
                 .environmentObject(settings)
@@ -90,56 +88,60 @@ struct GameView: View {
     // MARK: HUD
 
     private var hud: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 10) {
                 Button {
                     togglePause()
                 } label: {
                     Image(systemName: paused ? "play.fill" : "pause.fill")
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(Palette.text)
-                        .frame(width: 42, height: 42)
+                        .frame(width: 38, height: 38)
                         .background(Circle().fill(Color.black.opacity(0.42)))
                         .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(paused ? "Reprendre" : "Pause")
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text("SESSION LOCALE")
-                        .font(.system(size: 10, weight: .heavy, design: .rounded))
-                        .tracking(1.4)
+                        .font(.system(size: 9.5, weight: .heavy, design: .rounded))
+                        .tracking(1.3)
                         .foregroundStyle(Palette.neon)
                     Text(sessionSubtitle)
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(Palette.text.opacity(0.9))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
                 .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .fill(Color.black.opacity(0.38))
                 )
 
                 Spacer(minLength: 0)
 
+                GearButton(accent: Palette.gold, size: 36) {
+                    showSettings = true
+                }
+
                 if let pad = controllers.primaryPad {
-                    VStack(alignment: .trailing, spacing: 2) {
+                    VStack(alignment: .trailing, spacing: 1) {
                         Text(pad.family.title.uppercased())
-                            .font(.system(size: 10, weight: .heavy, design: .rounded))
-                            .tracking(1.2)
+                            .font(.system(size: 9.5, weight: .heavy, design: .rounded))
+                            .tracking(1.1)
                             .foregroundStyle(Palette.ok)
                         Text(pad.name)
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.system(size: 9.5, weight: .medium))
                             .foregroundStyle(Palette.textDim)
                             .lineLimit(1)
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
                     .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
                             .fill(Color.black.opacity(0.38))
                     )
                 } else {
@@ -153,29 +155,43 @@ struct GameView: View {
                 statsRow
             }
 
-            Spacer()
+            Spacer(minLength: 0)
 
-            hintsRow
+            if !paused { hintsRow }
         }
         .padding(.horizontal, 14)
-        .padding(.top, 8)
-        .padding(.bottom, 10)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
     }
 
     private var sessionSubtitle: String {
         let preset = store.manifest?.preset ?? settings.preset.id
         let files = store.files.count
-        return "Bootstrap Metal • preset \(preset) • \(files) archives • \(timeString(elapsed))"
+        return "Bootstrap Metal • \(chip.chipName) • preset \(preset) • \(files) archives • \(timeString(elapsed))"
     }
 
     private var statsRow: some View {
-        HStack(spacing: 8) {
-            stat("FPS", String(format: "%.0f", stats.fps))
-            stat("TRIS", "\(stats.triangles)")
-            stat("CIBLE", "\(settings.preset.targetFPS) FPS")
+        HStack(spacing: 6) {
+            stat("FPS", String(format: "%.0f", stats.fps), tint: Palette.ok)
+            stat("CIBLE", "\(stats.targetFPS) FPS")
+            stat("TRI", "\(stats.triangles)")
+            stat("PRESET", "\(settings.preset.name.uppercased())\(settings.isAutomaticPreset ? " · AUTO" : "")")
+            stat("RENDU", "\(Int((stats.resolutionScale * 100).rounded())) % • MSAA \(stats.sampleCount)×")
+            stat("THERMIE", stats.memoryRelief ? "\(stats.thermal) • mémoire" : stats.thermal, tint: thermalColor)
+            stat("MÉMOIRE", Format.memoryMB(DeviceCapabilities.shared.availableMemoryMB))
             stat("PALETTE", paletteName)
-            stat("PNJ/TRAFIC", "\(Int(settings.preset.pedDensity * 100))/\(Int(settings.preset.trafficDensity * 100)) %")
             Spacer(minLength: 0)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+    }
+
+    private var thermalColor: Color {
+        switch stats.thermal {
+        case ThermalLevel.critical.rawValue: return Palette.bad
+        case ThermalLevel.serious.rawValue: return Palette.warn
+        case ThermalLevel.fair.rawValue: return Palette.cyan
+        default: return Palette.ok
         }
     }
 
@@ -187,22 +203,22 @@ struct GameView: View {
         }
     }
 
-    private func stat(_ key: String, _ value: String) -> some View {
+    private func stat(_ key: String, _ value: String, tint: Color = Palette.text) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(key)
                 .font(.system(size: 8, weight: .heavy, design: .rounded))
-                .tracking(0.9)
+                .tracking(0.8)
                 .foregroundStyle(Palette.textFaint)
             Text(value)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
-                .foregroundStyle(Palette.text)
+                .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                .foregroundStyle(tint)
                 .monospacedDigit()
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 4)
         .background(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Color.black.opacity(0.38))
+                .fill(Color.black.opacity(0.40))
         )
     }
 
@@ -219,12 +235,13 @@ struct GameView: View {
                 Text("Stick gauche : diriger • Stick droit : caméra • A accélère • B freine • X palette")
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(Palette.textDim)
-                    .lineLimit(2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color.black.opacity(0.32))
@@ -233,7 +250,7 @@ struct GameView: View {
 
     private func inGameHint(_ glyph: String, _ label: String) -> some View {
         HStack(spacing: 4) {
-            GlyphBadge(glyph: glyph, size: 21)
+            GlyphBadge(glyph: glyph, size: 20)
             Text(label)
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(Palette.textDim)
@@ -254,72 +271,84 @@ struct GameView: View {
                 }
                 .foregroundStyle(Palette.cyan)
                 .padding(.horizontal, 14)
-                .padding(.vertical, 10)
+                .padding(.vertical, 9)
                 .background(Capsule().fill(Color.black.opacity(0.55)))
                 .overlay(Capsule().stroke(Palette.cyan.opacity(0.35), lineWidth: 1))
             }
             .buttonStyle(.plain)
-            .padding(.bottom, 26)
+            .padding(.bottom, 22)
         }
     }
 
-    // MARK: Pause
+    // MARK: Pause (carte deux colonnes, tient en paysage sans défilement)
 
     private var pauseOverlay: some View {
         ZStack {
-            Color.black.opacity(0.62).ignoresSafeArea()
-            VStack(spacing: 16) {
-                VStack(spacing: 4) {
+            Color.black.opacity(0.66).ignoresSafeArea()
+            HStack(alignment: .center, spacing: 18) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text("PAUSE")
-                        .font(.system(size: 30, weight: .black, design: .rounded))
+                        .font(.system(size: 32, weight: .black, design: .rounded))
                         .tracking(2)
                         .foregroundStyle(
                             LinearGradient(colors: [Palette.neon, Palette.gold],
                                            startPoint: .leading, endPoint: .trailing)
                         )
-                    Text("Bootstrap Metal • preset \(settings.preset.name)")
-                        .font(.system(size: 12))
+                    Text("Bootstrap Metal • preset \(settings.preset.name)\(settings.isAutomaticPreset ? " (auto)" : "")")
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Palette.textDim)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Text("\(chip.chipName) • GPU \(chip.gpuFamily) • cible \(stats.targetFPS) FPS • rendu \(Int((stats.resolutionScale * 100).rounded())) % • MSAA \(stats.sampleCount)×")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Palette.cyan)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 4)
+                    Text("Le bouton Menu de la manette ouvre aussi la pause.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Palette.textFaint)
+                        .lineLimit(2)
+                    Text("Échap / B : reprendre.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Palette.textFaint)
                 }
-                .padding(.bottom, 6)
+                .frame(width: 230, alignment: .leading)
 
-                PrimaryButton(title: "REPRENDRE", systemImage: "play.fill") {
-                    togglePause()
+                VStack(spacing: 8) {
+                    PrimaryButton(title: "REPRENDRE", systemImage: "play.fill") {
+                        togglePause()
+                    }
+                    HStack(spacing: 7) {
+                        SecondaryButton(title: settings.touchControlsVisible
+                                        ? "Masquer le tactile" : "Afficher le tactile",
+                                        systemImage: "hand.tap.fill", tint: Palette.cyan,
+                                        compact: true) {
+                            settings.touchControlsVisible.toggle()
+                            Haptics.tap()
+                        }
+                        SecondaryButton(title: "Réglages", systemImage: "slider.horizontal.3",
+                                        tint: Palette.gold, compact: true) {
+                            showSettings = true
+                        }
+                    }
+                    SecondaryButton(title: "Quitter vers le launcher", systemImage: "xmark.circle",
+                                    tint: Palette.bad, compact: true) {
+                        app.quitToLauncher()
+                    }
                 }
-
-                SecondaryButton(title: settings.touchControlsVisible
-                                ? "Masquer les boutons tactiles" : "Afficher les boutons tactiles",
-                                systemImage: "hand.tap.fill", tint: Palette.cyan) {
-                    settings.touchControlsVisible.toggle()
-                    Haptics.tap()
-                }
-
-                SecondaryButton(title: "Réglages", systemImage: "slider.horizontal.3",
-                                tint: Palette.gold) {
-                    showSettings = true
-                }
-
-                SecondaryButton(title: "Quitter vers le launcher", systemImage: "xmark.circle",
-                                tint: Palette.bad) {
-                    app.quitToLauncher()
-                }
-
-                Text("Astuce : le bouton Menu de ta manette ouvre aussi la pause.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Palette.textFaint)
-                    .padding(.top, 4)
+                .frame(width: 256)
             }
-            .padding(22)
-            .frame(maxWidth: 380)
+            .padding(18)
             .background(
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .fill(Palette.surface.opacity(0.95))
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(Palette.surface.opacity(0.96))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
                     .stroke(Palette.stroke, lineWidth: 1)
             )
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 22)
         }
     }
 
@@ -336,7 +365,7 @@ struct GameView: View {
         case .menu:
             if !showSettings { togglePause() }
         case .cancel:
-            if paused { togglePause() }
+            if paused && !showSettings { togglePause() }
         default:
             break
         }
